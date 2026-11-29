@@ -3,7 +3,7 @@
 // - /api/buscar?q=...  busca AO VIVO nas lojas (Chrome real), enviando cada loja assim que responde (SSE)
 // - aceita chamadas do site público (dialexandre.github.io) quando aberto neste mesmo PC
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { join, extname, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -44,12 +44,23 @@ function chrome() {
   return ctxPromessa;
 }
 
-// traz a janela do Chrome do Mizan para a tela (login / "não sou robô") e devolve como escondê-la de novo
-async function mostrarJanela(ctx, page) {
-  const cdp = await ctx.newCDPSession(page);
-  const { windowId } = await cdp.send('Browser.getWindowForTarget');
-  await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 80, top: 60, width: 1100, height: 820, windowState: 'normal' } });
-  return { esconder: () => cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: -3000, top: 0 } }) };
+// Abre uma JANELA SEPARADA, visível na tela (login / "não sou robô").
+// Separada da janela escondida do Mizan: se você fechar no X, o Mizan continua funcionando.
+async function janelaVisivel(ctx) {
+  const ancora = ctx.pages()[0] || (await ctx.newPage());
+  const cdp = await ctx.newCDPSession(ancora);
+  const nova = ctx.waitForEvent('page');
+  await cdp.send('Target.createTarget', { url: 'about:blank', newWindow: true, left: 80, top: 60, width: 1100, height: 820 });
+  const page = await nova;
+  await page.bringToFront().catch(() => {});
+  await cdp.detach().catch(() => {});
+  return page;
+}
+
+// espera sem quebrar se a janela for fechada
+async function esperar(page, ms) {
+  if (page.isClosed()) return false;
+  try { await page.waitForTimeout(ms); return true; } catch { return false; }
 }
 
 async function logado(ctx, loja) {
@@ -60,12 +71,55 @@ async function logado(ctx, loja) {
 
 const cache = new Map(); // `${loja}|${termo}` → { quando, resultado }
 
+// ---------- histórico ----------
+const ARQ_HIST = join(RAIZ, 'dados', 'historico.json');
+async function lerHistorico() {
+  try { return JSON.parse(await readFile(ARQ_HIST, 'utf8')); } catch { return []; }
+}
+let gravando = Promise.resolve();
+function salvarHistorico(lista) {
+  gravando = gravando.then(async () => {
+    await mkdir(dirname(ARQ_HIST), { recursive: true });
+    await writeFile(ARQ_HIST + '.tmp', JSON.stringify(lista, null, 1), 'utf8');
+    await rename(ARQ_HIST + '.tmp', ARQ_HIST);
+  }).catch((e) => console.error('histórico:', e.message));
+  return gravando;
+}
+
+// Ritmo "de gente" para lojas sensíveis (Mercado Livre): uma consulta por vez, com intervalo, e cache mais longo.
+const RITMO = { ml: { intervaloMs: 4000, cacheMs: 30 * 60 * 1000 }, google: { intervaloMs: 2500, cacheMs: 30 * 60 * 1000 } };
+
+// no máximo 6 abas carregando ao mesmo tempo (uma combinação de 3 itens pediria 27)
+const MAX_ABAS = 6;
+let abasAtivas = 0;
+const esperandoAba = [];
+async function comAba(fn) {
+  if (abasAtivas >= MAX_ABAS) await new Promise((ok) => esperandoAba.push(ok));
+  abasAtivas++;
+  try { return await fn(); } finally { abasAtivas--; esperandoAba.shift()?.(); }
+}
+const filas = new Map(); // loja → promessa da última consulta
+const ultima = new Map(); // loja → horário da última consulta
+
+function naFila(lojaId, fn) {
+  const r = RITMO[lojaId];
+  if (!r) return fn();
+  const anterior = filas.get(lojaId) || Promise.resolve();
+  const atual = anterior.catch(() => {}).then(async () => {
+    const espera = (ultima.get(lojaId) || 0) + r.intervaloMs - Date.now();
+    if (espera > 0) await new Promise((ok) => setTimeout(ok, espera));
+    try { return await fn(); } finally { ultima.set(lojaId, Date.now()); }
+  });
+  filas.set(lojaId, atual);
+  return atual;
+}
+
 async function buscar(loja, termo) {
   const chave = `${loja.id}|${termo.toLowerCase()}`;
   const c = cache.get(chave);
-  if (c && Date.now() - c.quando < CACHE_MS) return { ...c.resultado, doCache: true };
+  if (c && Date.now() - c.quando < (RITMO[loja.id]?.cacheMs || CACHE_MS)) return { ...c.resultado, doCache: true };
   const ctx = await chrome();
-  const r = await buscarNaLoja(ctx, loja, termo);
+  const r = await naFila(loja.id, () => comAba(() => buscarNaLoja(ctx, loja, termo)));
   r.verificadoEm = new Date().toISOString();
   if (r.ok) cache.set(chave, { quando: Date.now(), resultado: r });
   return r;
@@ -75,7 +129,7 @@ async function buscar(loja, termo) {
 function cors(req) {
   const o = req.headers.origin;
   return o && ORIGENS.has(o)
-    ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Private-Network': 'true', 'Access-Control-Allow-Headers': '*', Vary: 'Origin' }
+    ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Private-Network': 'true', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, DELETE', Vary: 'Origin' }
     : {};
 }
 
@@ -94,28 +148,90 @@ createServer(async (req, res) => {
     return;
   }
 
+  // Sugestões enquanto digita: Google corrige erro de digitação, Amazon completa o modelo.
+  if (u.pathname === '/api/sugerir') {
+    const q = (u.searchParams.get('q') || '').trim().slice(0, 80);
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
+    if (q.length < 2) { res.end('[]'); return; }
+    const pega = (url, ler) => fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2500) }).then((r) => r.json()).then(ler).catch(() => []);
+    const [google, amazon] = await Promise.all([
+      pega(`https://suggestqueries.google.com/complete/search?client=firefox&hl=pt-BR&gl=br&q=${encodeURIComponent(q)}`, (j) => j[1] || []),
+      pega(`https://completion.amazon.com.br/api/2017/suggestions?mid=A2Q3Y263D00KWC&alias=aps&prefix=${encodeURIComponent(q)}`, (j) => (j.suggestions || []).map((s) => s.value)),
+    ]);
+    const vistos = new Set();
+    const lista = [];
+    for (const [fonte, arr] of [['amazon', amazon], ['google', google]]) {
+      for (const bruto of arr) {
+        const s = bruto.replace(/[,+]/g, ' ').replace(/\s+/g, ' ').trim(); // vírgula e + mudariam o modo da busca
+        const k = s.toLowerCase();
+        if (s && !vistos.has(k)) { vistos.add(k); lista.push({ texto: s, fonte }); }
+      }
+    }
+    res.end(JSON.stringify(lista.slice(0, 10)));
+    return;
+  }
+
+  // Histórico de buscas (fica só no seu PC: dados/historico.json, fora do GitHub)
+  if (u.pathname === '/api/historico') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
+    const hist = await lerHistorico();
+    if (req.method === 'POST') {
+      let corpo = '';
+      for await (const ch of req) { corpo += ch; if (corpo.length > 200000) break; }
+      try {
+        const e = JSON.parse(corpo);
+        const termo = String(e.termo || '').trim().slice(0, 160);
+        if (termo) {
+          const ant = hist.find((h) => h.termo.toLowerCase() === termo.toLowerCase());
+          const registro = {
+            termo, modo: e.modo, quando: new Date().toISOString(), vezes: (ant?.vezes || 0) + 1,
+            resumo: e.resumo || null, // { menor, loja, url, imagem, nome, lojas, mediana }
+            precoAnterior: ant?.resumo?.menor ?? ant?.precoAnterior ?? null,
+            quandoAnterior: ant?.quando || null,
+            favorito: ant?.favorito || false,
+          };
+          const resto = hist.filter((h) => h !== ant);
+          await salvarHistorico([registro, ...resto].slice(0, 300));
+        }
+      } catch { /* corpo inválido: ignora */ }
+      res.end('{"ok":true}');
+      return;
+    }
+    if (req.method === 'DELETE') {
+      const termo = (u.searchParams.get('termo') || '').toLowerCase();
+      await salvarHistorico(termo ? hist.filter((h) => h.termo.toLowerCase() !== termo) : []);
+      res.end('{"ok":true}');
+      return;
+    }
+    if (u.searchParams.get('favorito')) {
+      const termo = u.searchParams.get('favorito').toLowerCase();
+      for (const h of hist) if (h.termo.toLowerCase() === termo) h.favorito = !h.favorito;
+      await salvarHistorico(hist);
+    }
+    res.end(JSON.stringify(hist));
+    return;
+  }
+
   // Entrar na SUA conta da loja dentro do Chrome do Mizan (uma vez; o login fica guardado no perfil).
   if (u.pathname === '/api/entrar') {
     const loja = LOJAS_AO_VIVO.find((l) => l.id === u.searchParams.get('loja') && l.login);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
     if (!loja) { res.end(JSON.stringify({ ok: false, erro: 'loja sem login' })); return; }
-    let page, janela;
+    let page;
     try {
       const ctx = await chrome();
       if (await logado(ctx, loja)) { res.end(JSON.stringify({ ok: true, jaEstava: true })); return; }
-      page = await ctx.newPage();
-      janela = await mostrarJanela(ctx, page);
+      page = await janelaVisivel(ctx);
       await page.goto(loja.login.url, { waitUntil: 'domcontentloaded' });
-      await page.bringToFront();
       const limite = Date.now() + 5 * 60 * 1000;
-      while (Date.now() < limite && !(await logado(ctx, loja)) && !page.isClosed()) await page.waitForTimeout(1500);
+      while (Date.now() < limite && !(await logado(ctx, loja)) && (await esperar(page, 1500)));
       const ok = await logado(ctx, loja);
       for (const k of cache.keys()) if (k.startsWith(loja.id + '|')) cache.delete(k);
-      res.end(JSON.stringify({ ok, erro: ok ? null : 'login não concluído (5 min)' }));
+      res.end(JSON.stringify({ ok, erro: ok ? null : page.isClosed() ? 'a janela foi fechada antes de terminar o login' : 'login não concluído (5 min)' }));
     } catch (e) {
       res.end(JSON.stringify({ ok: false, erro: e.message.split('\n')[0] }));
     } finally {
-      await janela?.esconder().catch(() => {});
+      await esperar(page, 1200);
       await page?.close().catch(() => {});
     }
     return;
@@ -127,23 +243,20 @@ createServer(async (req, res) => {
     const termo = (u.searchParams.get('q') || 'fone bluetooth').slice(0, 120);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
     if (!loja) { res.end(JSON.stringify({ ok: false, erro: 'loja desconhecida' })); return; }
-    let page, janela;
+    let page;
     try {
       const ctx = await chrome();
-      page = await ctx.newPage();
-      janela = await mostrarJanela(ctx, page);
+      page = await janelaVisivel(ctx);
       await page.goto(loja.url(termo), { waitUntil: 'domcontentloaded' });
-      await page.bringToFront();
       const limite = Date.now() + 3 * 60 * 1000;
-      while (Date.now() < limite && /account-verification|captcha|validateCaptcha/i.test(page.url())) await page.waitForTimeout(1000);
-      const ok = !/account-verification|captcha|validateCaptcha/i.test(page.url());
-      await page.waitForTimeout(1500);
+      while (Date.now() < limite && /account-verification|captcha|validateCaptcha/i.test(page.url()) && (await esperar(page, 1000)));
+      const ok = !page.isClosed() && !/account-verification|captcha|validateCaptcha/i.test(page.url());
       for (const k of cache.keys()) if (k.startsWith(loja.id + '|')) cache.delete(k);
-      res.end(JSON.stringify({ ok, erro: ok ? null : 'tempo esgotado (3 min)' }));
+      res.end(JSON.stringify({ ok, erro: ok ? null : 'verificação não concluída' }));
     } catch (e) {
       res.end(JSON.stringify({ ok: false, erro: e.message.split('\n')[0] }));
     } finally {
-      await janela?.esconder().catch(() => {});
+      await esperar(page, 1200);
       await page?.close().catch(() => {});
     }
     return;

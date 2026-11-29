@@ -11,22 +11,45 @@
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const PARADAS = new Set(['de', 'da', 'do', 'para', 'com', 'sem', 'e', 'o', 'a', 'os', 'as', 'em', 'no', 'na', 'um', 'uma', 'ate', 'r$', 'por']);
   const UNIDADE = /^\d+([.,]\d+)?(w|v|l|h|hz|mah|cm|mm|m|kg|g|pol|x|un|pcs|litros?)$/;
-  const tokens = (s) => norm(s).replace(/[^a-z0-9.,\- ]/g, ' ').split(/[\s,]+/).map((t) => t.replace(/^[-.]+|[-.]+$/g, '')).filter((t) => t.length >= 2 && !PARADAS.has(t));
-  const ehModelo = (t) => /\d/.test(t) && /[a-z]/.test(t) && !UNIDADE.test(t) && t.length >= 3;
+  // "5 litros" → "5l", "128 GB" → "128gb", "5,5L" → "5p5l": especificação vira um token só, comparável
+  const UNIDADES = [[/litros?|lts?\b/g, 'l'], [/polegadas?|pol\b|"/g, 'pol'], [/gigas?|gb\b/g, 'gb'], [/teras?|tb\b/g, 'tb'], [/watts?\b/g, 'w'], [/volts?\b/g, 'v'], [/quilos?|kg\b/g, 'kg'], [/mah\b/g, 'mah'], [/btus?\b/g, 'btu']];
+  // sinônimos do jeito que as lojas escrevem → uma palavra só
+  const SINONIMOS = [
+    [/\bair ?fryer\b|\bfritadeira( eletrica)?( sem oleo)?\b|\bfritadeira eletrica\b/g, 'airfryer'],
+    [/\bsmartphones?\b|\bcelular(es)?\b|\btelefone celular\b/g, 'celular'],
+    [/\bheadphones?\b|\bheadsets?\b|\bfones? de ouvido\b|\bfones?\b/g, 'fone'],
+    [/\brefrigerador(es)?\b|\bgeladeiras?\b/g, 'geladeira'],
+    [/\btelevis(ao|or|ores)\b|\bsmart ?tv\b|\btv\b/g, 'tv'],
+    [/\blaptops?\b|\bnotebooks?\b/g, 'notebook'],
+    [/\bmaquina de lavar( roupas?)?\b|\blavadora( de roupas?)?\b/g, 'lavadora'],
+    [/\baspirador(es)? robo\b|\brobo aspirador\b/g, 'roboaspirador'],
+  ];
+  const espec = (s) => {
+    let x = norm(s).replace(/(\d)[,.](\d)/g, '$1p$2');
+    for (const [re, c] of SINONIMOS) x = x.replace(re, c);
+    for (const [re, u] of UNIDADES) x = x.replace(new RegExp(`(\\d)\\s*(${re.source})`, 'g'), `$1${u} `);
+    return x;
+  };
+  const tokens = (s) => espec(s).replace(/[^a-z0-9.,\- ]/g, ' ').split(/[\s,]+/).map((t) => t.replace(/^[-.]+|[-.]+$/g, '')).filter((t) => t.length >= 2 && !PARADAS.has(t));
+  const ehEspec = (t) => /^\d+(p\d+)?(l|pol|gb|tb|w|v|kg|mah|btu)$/.test(t);
+  const ehModelo = (t) => /\d/.test(t) && /[a-z]/.test(t) && !UNIDADE.test(t) && !ehEspec(t) && t.length >= 3;
 
   // quão bem o nome do item corresponde ao que foi digitado (0–1); código de modelo faltando derruba a nota
   function relevancia(nome, termo) {
     const q = tokens(termo);
     if (!q.length) return 0;
-    const n = norm(nome).replace(/[^a-z0-9]/g, ' ');
+    const n = espec(nome).replace(/[^a-z0-9]/g, ' ');
     const nJunto = n.replace(/\s+/g, '');
     let peso = 0, achou = 0, modeloFaltando = false;
     for (const t of q) {
-      const w = ehModelo(t) ? 2 : 1;
+      const obrigatorio = ehModelo(t) || ehEspec(t); // modelo e especificação (5l, 128gb, 55pol) não podem faltar
+      const w = obrigatorio ? 2 : 1;
       peso += w;
       const tLimpo = t.replace(/[^a-z0-9]/g, '');
-      const tem = new RegExp(`(^|\\s)${tLimpo}`).test(n) || (tLimpo.length >= 4 && nJunto.includes(tLimpo));
-      if (tem) achou += w; else if (ehModelo(t)) modeloFaltando = true;
+      const tem = ehEspec(t)
+        ? new RegExp(`(^|\\s)${tLimpo}(\\s|$)`).test(n)
+        : new RegExp(`(^|\\s)${tLimpo}`).test(n) || (tLimpo.length >= 4 && nJunto.includes(tLimpo));
+      if (tem) achou += w; else if (obrigatorio) modeloFaltando = true;
     }
     const r = achou / peso;
     return modeloFaltando ? Math.min(r, 0.45) : r;
@@ -51,6 +74,8 @@
       grupos.get(chave).itens.push(it);
     }
     return [...grupos.values()].map((g) => {
+      const vistos = new Set(); // a mesma oferta repetida na página da loja
+      g.itens = g.itens.filter((i) => { const k = `${i.loja}|${i.preco}|${norm(i.nome)}`; if (vistos.has(k)) return false; vistos.add(k); return true; });
       g.itens.sort((a, b) => (a.preco ?? 1e12) - (b.preco ?? 1e12));
       g.melhor = g.itens.find((i) => i.preco != null) || g.itens[0];
       g.lojas = [...new Set(g.itens.map((i) => i.loja))];
@@ -61,15 +86,51 @@
       const notas = g.itens.filter((i) => i.nota && i.avaliacoes);
       g.avaliacoes = notas.reduce((s, i) => s + i.avaliacoes, 0);
       g.nota = g.avaliacoes ? notas.reduce((s, i) => s + i.nota * i.avaliacoes, 0) / g.avaliacoes : null;
-      g.nome = g.itens.map((i) => i.nome).sort((a, b) => a.length - b.length)[0];
+      // nome do anúncio mais avaliado (costuma ser o mais claro); sem avaliações, o de tamanho mediano
+      const porNome = [...g.itens].sort((a, b) => (b.avaliacoes || 0) - (a.avaliacoes || 0));
+      g.nome = porNome[0].avaliacoes ? porNome[0].nome : g.itens.map((i) => i.nome).sort((a, b) => a.length - b.length)[Math.floor(g.itens.length / 2)];
+      if (g.nome.length > 90) g.nome = g.nome.slice(0, 90) + '…';
       g.imagem = g.itens.find((i) => i.imagem)?.imagem;
       return g;
     });
   }
 
+  function voltagem(nome) {
+    const n = norm(nome);
+    if (/bivolt|110\s*\/\s*220|127\s*\/\s*220/.test(n)) return 'bivolt';
+    if (/\b(110|127)\s*v\b/.test(n)) return '127V';
+    if (/\b220\s*v\b/.test(n)) return '220V';
+    return null;
+  }
+
   function mediana(xs) {
     const s = xs.filter((x) => x != null).sort((a, b) => a - b);
     return s.length ? s[Math.floor(s.length / 2)] : null;
+  }
+
+  // ---------- confiança da loja / vendedor ----------
+  const GRANDES = ['amazon', 'magazine luiza', 'magalu', 'americanas', 'kabum', 'fast shop', 'fastshop', 'carrefour', 'casas bahia', 'pontofrio', 'ponto frio', 'ponto', 'extra', 'pichau', 'terabyte', 'submarino', 'shoptime', 'girafa', 'leroy merlin', 'centauro', 'netshoes', 'drogasil', 'droga raia', 'mercado livre', 'havan', 'colombo', 'lojas colombo', 'webcontinental', 'efacil', 'gazin', 'zattini', 'decathlon', 'tok&stok', 'mobly', 'madeiramadeira', 'renner', 'c&a', 'riachuelo', 'boticario', 'natura', 'sephora', 'petz', 'cobasi', 'kalunga', 'saraiva', 'atacadao', 'assai', 'sams club', 'dell', 'lenovo', 'samsung', 'apple', 'lg', 'motorola', 'xiaomi', 'jbl', 'sony', 'philips', 'electrolux', 'brastemp', 'consul', 'mondial', 'britania', 'philco', 'multilaser', 'positivo', 'acer', 'asus', 'logitech', 'anker', 'soundcore', 'hp', 'nike', 'adidas', 'arno', 'tramontina', 'oster', 'black+decker', 'wap'];
+  const FABRICANTES = ['dell', 'lenovo', 'samsung', 'apple', 'lg', 'motorola', 'xiaomi', 'jbl', 'sony', 'philips', 'electrolux', 'brastemp', 'consul', 'mondial', 'britania', 'philco', 'multilaser', 'positivo', 'acer', 'asus', 'logitech', 'anker', 'soundcore', 'hp', 'nike', 'adidas', 'arno', 'tramontina', 'oster', 'wap'];
+  const PLATAFORMAS = ['mercado livre', 'amazon', 'magalu', 'magazine luiza', 'americanas', 'kabum', 'carrefour', 'casas bahia', 'shopee'];
+  const limpa = (s) => norm(s).replace(/\.com(\.br)?|loja|oficial|store|brasil|br\b/g, ' ').replace(/[^a-z0-9&+ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const casa = (s, lista) => { const x = limpa(s); return lista.find((n) => x === n || x.startsWith(n + ' ') || x.endsWith(' ' + n) || x.includes(n) && n.length >= 5); };
+
+  // mesmo varejista com nomes diferentes nas fontes (Amazon / Amazon.com.br, Magazine Luiza / Magalu…)
+  const CANON = [[/^amazon/i, 'Amazon'], [/magazine ?luiza|^magalu/i, 'Magalu'], [/mercado ?livre/i, 'Mercado Livre'], [/^americanas/i, 'Americanas'],
+    [/kabum/i, 'KaBuM!'], [/casas ?bahia/i, 'Casas Bahia'], [/ponto ?frio|^ponto$/i, 'Ponto'], [/^extra(\.com)?/i, 'Extra'], [/fast ?shop/i, 'Fast Shop'], [/carrefour/i, 'Carrefour']];
+  const canonLoja = (s) => { for (const [re, n] of CANON) if (re.test(String(s || '').trim())) return n; return s; };
+
+  function confianca(it) {
+    const loja = it.loja || '';
+    const vend = it.vendedor && limpa(it.vendedor) !== limpa(loja) ? it.vendedor : null;
+    if (/loja oficial|oficial/i.test(it.vendedor || '') || (casa(loja, FABRICANTES) && !casa(loja, PLATAFORMAS))) return { nivel: 'oficial', rotulo: '🏷 Oficial', ok: true };
+    if (vend) {
+      if (casa(vend, FABRICANTES)) return { nivel: 'oficial', rotulo: '🏷 Oficial', ok: true };
+      if (casa(vend, GRANDES)) return { nivel: 'grande', rotulo: '✓ Grande varejo', ok: true };
+      return { nivel: 'parceiro', rotulo: 'Parceiro', ok: false, dica: `Vendido por ${vend} dentro de ${loja}: veja a reputação do vendedor antes de comprar.` };
+    }
+    if (casa(loja, GRANDES)) return { nivel: 'grande', rotulo: '✓ Grande varejo', ok: true };
+    return { nivel: 'desconhecida', rotulo: '⚠ Desconhecida', ok: false, dica: `Loja pouco conhecida: confira no Reclame Aqui antes.`, reclameAqui: `https://www.reclameaqui.com.br/busca/?q=${encodeURIComponent(loja)}` };
   }
 
   // ---------- estado ----------
@@ -86,11 +147,11 @@
     } catch { return null; }
   }
 
-  function iniciar(container, entrada) {
+  function iniciar(container, entrada, visao = 'rapida') {
     estado?.fontes?.forEach((f) => f.close());
     const modo = entrada.includes('+') ? 'combo' : entrada.includes(',') ? 'similares' : 'unico';
     const partes = entrada.split(modo === 'combo' ? '+' : ',').map((s) => s.trim()).filter(Boolean).slice(0, 6);
-    estado = { container, entrada, modo, partes: partes.map(novaParte), fontes: [], ordem: 'relevancia', soCorresponde: true, lojasStatus: null };
+    estado = { container, entrada, modo, visao, partes: partes.map(novaParte), fontes: [], ordem: 'relevancia', soCorresponde: true, soConfiaveis: true, lojasStatus: null, salvo: false };
     container.innerHTML = '<div class="card sub">Verificando se o Mizan está ligado no seu PC…</div>';
     servidorLigado().then((st) => {
       if (!st) return desligado(container, entrada);
@@ -111,11 +172,40 @@
     es.addEventListener('loja', (e) => {
       const r = JSON.parse(e.data);
       parte.lojas[r.loja] = r;
-      for (const it of r.itens || []) parte.itens.push({ ...it, loja: r.loja, lojaId: r.id, rel: relevancia(it.nome, parte.termo), verificadoEm: r.verificadoEm });
+      for (const it of r.itens || []) {
+        const item = { ...it, loja: canonLoja(it.lojaReal || r.loja), fonte: it.lojaReal ? r.loja : null, lojaId: r.id, rel: relevancia(it.nome, parte.termo), verificadoEm: r.verificadoEm };
+        if (it.usado) item.rel = Math.min(item.rel, 0.5); // usado/recondicionado não compete com novo
+        item.conf = confianca(item);
+        parte.itens.push(item);
+      }
       desenhar();
     });
-    es.addEventListener('fim', () => { parte.fim = true; es.close(); desenhar(); });
-    es.onerror = () => { parte.fim = true; es.close(); desenhar(); };
+    const terminar = () => { parte.fim = true; es.close(); desenhar(); salvarNoHistorico(); };
+    es.addEventListener('fim', terminar);
+    es.onerror = terminar;
+  }
+
+  // melhor oferta confiável que bate com a busca — base do veredito, do histórico e dos gráficos
+  function melhorDaParte(parte) {
+    const ok = parte.itens.filter((i) => i.rel >= 0.75 && i.preco != null && i.conf.ok);
+    const med = mediana(ok.map((i) => i.preco));
+    const validos = ok.filter((i) => !(med && i.preco < med * 0.55)); // fora os suspeitos
+    const melhor = [...validos].sort((a, b) => a.preco - b.preco)[0] || null;
+    return { melhor, med, ofertas: validos, lojas: [...new Set(validos.map((i) => i.loja))], suspeitos: ok.length - validos.length,
+      desconhecidas: parte.itens.filter((i) => i.rel >= 0.75 && i.preco != null && !i.conf.ok).length };
+  }
+
+  async function salvarNoHistorico() {
+    if (!estado || estado.salvo || estado.partes.some((p) => !p.fim)) return;
+    estado.salvo = true;
+    const resumos = estado.partes.map((p) => {
+      const { melhor, med, lojas } = melhorDaParte(p);
+      return melhor ? { menor: melhor.preco, loja: melhor.loja, url: melhor.url, imagem: melhor.imagem && !melhor.imagem.startsWith('data:') ? melhor.imagem : null, nome: melhor.nome, lojas: lojas.length, mediana: med } : null;
+    });
+    const resumo = estado.modo === 'combo'
+      ? (resumos.every(Boolean) ? { menor: resumos.reduce((s, r) => s + r.menor, 0), loja: 'combinação', imagem: resumos[0].imagem, nome: `${resumos.length} itens`, lojas: null } : null)
+      : resumos[0] && { ...resumos[0], ...(estado.modo === 'similares' ? { nome: `${resumos.filter(Boolean).length} produtos comparados` } : {}) };
+    window.MizanHistorico?.registrar({ termo: estado.entrada, modo: estado.modo, resumo });
   }
 
   function desligado(container, entrada) {
@@ -140,10 +230,17 @@
   }
 
   function gruposDaParte(parte) {
-    let gs = agrupar(parte.itens, parte.termo);
+    const itens = estado.soConfiaveis ? parte.itens.filter((i) => i.conf.ok) : parte.itens;
+    let gs = agrupar(itens, parte.termo);
     const corresp = gs.filter((g) => g.rel >= 0.75);
-    const med = mediana(parte.itens.filter((i) => i.rel >= 0.75).map((i) => i.preco));
-    gs.forEach((g) => { g.suspeito = med && g.rel >= 0.75 && g.min != null && g.min < med * 0.55; });
+    const med = mediana(itens.filter((i) => i.rel >= 0.75).map((i) => i.preco));
+    // suspeita é por OFERTA: o grupo só é suspeito se todas as ofertas dele forem
+    gs.forEach((g) => {
+      g.itens.forEach((i) => { i.suspeito = !!(med && i.rel >= 0.75 && i.preco != null && i.preco < med * 0.55); });
+      const limpos = g.itens.filter((i) => !i.suspeito && i.preco != null);
+      g.suspeito = g.rel >= 0.75 && !limpos.length && g.itens.some((i) => i.suspeito);
+      if (limpos.length) { g.melhor = limpos[0]; g.min = limpos[0].preco; }
+    });
     if (estado.soCorresponde && corresp.length) gs = corresp;
     const ord = {
       relevancia: (a, b) => b.rel - a.rel || b.lojas.length - a.lojas.length || (a.min ?? 1e12) - (b.min ?? 1e12),
@@ -170,10 +267,14 @@
           <div class="pequeno sub">${g.lojas.length > 1 ? `<b class="multi">${g.lojas.length} lojas</b> · ` : ''}${g.nota ? `★ ${g.nota.toFixed(1).replace('.', ',')} (${g.avaliacoes.toLocaleString('pt-BR')})` : 'sem nota'}${g.rel < 0.75 ? ' · <i>similar</i>' : ''}</div>
           <div class="grupo-preco">${brl(g.min)}${economia ? ` <span class="pequeno sub">economia de ${brl(economia)} vs. ${brl(g.max)}</span>` : ''}</div>
           ${g.suspeito ? '<div class="alerta">⚠ Muito abaixo da média das lojas — confira vendedor, modelo e se não é usado/falsificado.</div>' : ''}
+          ${new Set(g.itens.map((i) => voltagem(i.nome)).filter((v) => v && v !== 'bivolt')).size > 1 ? '<div class="alerta">⚡ Há versões 127V e 220V aqui: confira a voltagem da sua casa antes de comprar.</div>' : ''}
         </div></div>
-      <table class="ofertas"><tbody>${g.itens.map((i, k) => `<tr class="${k === 0 && i.preco != null ? 'menor-linha' : ''}">
-        <td><b>${esc(i.loja)}</b>${i.vendedor ? `<div class="pequeno sub">${esc(i.vendedor)}</div>` : ''}</td>
-        <td class="pequeno">${esc(i.nome.length > 70 ? i.nome.slice(0, 70) + '…' : i.nome)}${i.patrocinado ? ' <span class="tag">patrocinado</span>' : ''}${i.frete ? ` <span class="tag ok">${esc(i.frete)}</span>` : ''}${i.parcelado ? `<div class="sub">${esc(i.parcelado)}</div>` : ''}</td>
+      <table class="ofertas"><tbody>${g.itens.map((i, k) => `<tr class="${i === g.melhor && i.preco != null ? 'menor-linha' : ''}">
+        <td><b>${esc(i.loja)}</b> <span class="tag conf-${i.conf.nivel}" title="${esc(i.conf.dica || 'loja grande ou oficial, com nota fiscal e garantia no Brasil')}">${i.conf.rotulo}</span>
+          ${i.vendedor && i.vendedor !== i.loja ? `<div class="pequeno sub">vendido por ${esc(i.vendedor)}</div>` : ''}
+          ${i.fonte ? `<div class="pequeno sub">via ${esc(i.fonte)}${i.lojasComparadas ? ` · comparou ${i.lojasComparadas} lojas` : ''}</div>` : ''}
+          ${i.conf.reclameAqui ? `<a class="pequeno" target="_blank" rel="noopener" href="${esc(i.conf.reclameAqui)}">ver no Reclame Aqui</a>` : ''}</td>
+        <td class="pequeno">${esc(i.nome.length > 70 ? i.nome.slice(0, 70) + '…' : i.nome)}${voltagem(i.nome) ? ` <span class="tag volt">${voltagem(i.nome)}</span>` : ''}${i.suspeito ? ' <span class="tag conf-desconhecida" title="muito abaixo do preço típico: risco de golpe, usado ou falsificado">⚠ preço suspeito</span>' : ''}${i.patrocinado ? ' <span class="tag">patrocinado</span>' : ''}${i.frete ? ` <span class="tag ok">${esc(i.frete)}</span>` : ''}${i.parcelado ? `<div class="sub">${esc(i.parcelado)}</div>` : ''}</td>
         <td class="num"><b>${brl(i.preco)}</b></td>
         <td class="num"><a class="botao pequeno" target="_blank" rel="noopener" href="${esc(i.url)}">Ver ↗</a>${estado.modo === 'combo' ? ` <button class="secundario pequeno" data-escolher="${parteIdx}" data-url="${esc(i.url)}">Usar</button>` : ''}</td>
       </tr>`).join('')}</tbody></table>
@@ -208,22 +309,130 @@
     </div>`;
   }
 
+  // ---------- ⚡ visão RÁPIDA: tem? preço bom? pode comprar? ----------
+  const dataBR = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '');
+
+  function vereditoRapido(parte) {
+    const { melhor, med, ofertas, lojas, desconhecidas, suspeitos } = melhorDaParte(parte);
+    const carregando = !parte.fim;
+    const ant = window.MizanHistorico?.anterior(parte.termo);
+    const resp = (classe, icone, titulo, texto) => `<div class="resposta ${classe}"><div class="r-pergunta">${titulo}</div><div class="r-icone">${icone}</div><div class="r-texto">${texto}</div></div>`;
+
+    let tem, preco, pode;
+    if (melhor) tem = resp('sim', '✅', 'Tem?', `Sim, em <b>${lojas.length}</b> loja${lojas.length > 1 ? 's' : ''} confiáve${lojas.length > 1 ? 'is' : 'l'}`);
+    else if (carregando) tem = resp('espera', '⏳', 'Tem?', 'Procurando nas lojas…');
+    else if (desconhecidas) tem = resp('cuidado', '⚠️', 'Tem?', `Só em loja desconhecida (${desconhecidas})`);
+    else tem = resp('nao', '❌', 'Tem?', 'Não encontrei esse modelo');
+
+    if (!melhor) preco = resp('espera', '—', 'Preço bom?', carregando ? 'Aguardando preços…' : 'Sem preço para avaliar');
+    else {
+      const eco = med ? (med - melhor.preco) / med : 0;
+      let hist = '';
+      if (ant?.menor && Math.abs(ant.menor - melhor.preco) >= 1) {
+        hist = melhor.preco < ant.menor ? `<br><span class="bom">▼ caiu ${brl(ant.menor - melhor.preco)} desde ${dataBR(ant.quando)}</span>` : `<br><span class="ruim">▲ subiu ${brl(melhor.preco - ant.menor)} desde ${dataBR(ant.quando)}</span>`;
+      }
+      if (ofertas.length < 2) preco = resp('espera', '➖', 'Preço bom?', `Só 1 oferta, sem base para comparar${hist}`);
+      else if (eco >= 0.1) preco = resp('sim', '✅', 'Preço bom?', `Sim: <b>${Math.round(eco * 100)}% abaixo</b> do típico (${brl(med)})${hist}`);
+      else preco = resp('normal', '➖', 'Preço bom?', `Normal: o típico é ${brl(med)}${hist}`);
+    }
+
+    if (melhor) pode = resp('sim', '✅', 'Pode comprar?', `Pode: ${melhor.conf.nivel === 'oficial' ? 'loja oficial' : 'loja grande'}, com nota fiscal e garantia${melhor.patrocinado ? ' (anúncio patrocinado, mas loja confiável)' : ''}`);
+    else if (carregando) pode = resp('espera', '⏳', 'Pode comprar?', 'Avaliando…');
+    else pode = resp('nao', '🚫', 'Pode comprar?', desconhecidas ? 'Não recomendo: só há vendedores desconhecidos. Veja a busca completa.' : 'Nada seguro encontrado');
+
+    const alternativas = melhor ? lojas.filter((l) => l !== melhor.loja).map((l) => ofertas.filter((o) => o.loja === l).sort((a, b) => a.preco - b.preco)[0]).sort((a, b) => a.preco - b.preco).slice(0, 3) : [];
+    return `<div class="veredito-rapido">
+      <div class="respostas">${tem}${preco}${pode}</div>
+      ${melhor ? `<div class="card escolha">
+        ${melhor.imagem ? `<img class="escolha-img" src="${esc(melhor.imagem)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
+        <div class="escolha-info">
+          <div class="sub pequeno">Melhor opção agora</div>
+          <div class="grupo-nome">${esc(melhor.nome)}</div>
+          <div class="escolha-preco">${brl(melhor.preco)}</div>
+          <div class="pequeno">${esc(melhor.loja)} <span class="tag conf-${melhor.conf.nivel}">${melhor.conf.rotulo}</span>${voltagem(melhor.nome) ? ` <span class="tag volt">⚡ ${voltagem(melhor.nome)}</span>` : ''}${melhor.parcelado ? ` · ${esc(melhor.parcelado)}` : ''}${melhor.frete ? ` · ${esc(melhor.frete)}` : ''}</div>
+          <a class="botao grande" target="_blank" rel="noopener" href="${esc(melhor.url)}">Comprar na ${esc(melhor.loja)} ↗</a>
+          ${alternativas.length ? `<div class="alternativas pequeno"><span class="sub">Outras opções:</span> ${alternativas.map((a) => `<a target="_blank" rel="noopener" href="${esc(a.url)}">${esc(a.loja)} ${brl(a.preco)}</a>`).join(' · ')}</div>` : ''}
+        </div></div>` : ''}
+      ${suspeitos ? `<div class="alerta">⚠ Descartei ${suspeitos} oferta(s) com preço bom demais para ser verdade (risco de golpe, usado ou falsificado).</div>` : ''}
+    </div>`;
+  }
+
+  // ---------- 🔍 visão COMPLETA: gráficos ----------
+  function graficoLojas(parte) {
+    const base = estado.soConfiaveis ? melhorDaParte(parte).ofertas : parte.itens.filter((i) => i.rel >= 0.75 && i.preco != null);
+    if (base.length < 2) return '';
+    const porLoja = new Map();
+    for (const o of base) if (!porLoja.has(o.loja) || o.preco < porLoja.get(o.loja).preco) porLoja.set(o.loja, o);
+    const linhas = [...porLoja.values()].sort((a, b) => a.preco - b.preco);
+    const max = Math.max(...linhas.map((o) => o.preco));
+    const min = Math.min(...base.map((o) => o.preco));
+    const med = mediana(base.map((o) => o.preco));
+    const pos = (p) => (max === min ? 50 : ((p - min) / (max - min)) * 100);
+    const lojasFaixa = [...porLoja.keys()];
+    return `<div class="graficos">
+      <div class="card grafico">
+        <div class="g-titulo">Menor preço por loja</div>
+        <div class="g-sub">mesmo produto · ${estado.soConfiaveis ? 'só lojas confiáveis' : 'todas as lojas'} · clique para abrir</div>
+        ${linhas.map((o, i) => `<a class="g-linha" target="_blank" rel="noopener" href="${esc(o.url)}" data-tip="${esc(`${o.loja} — ${brl(o.preco)}\n${o.nome}${o.vendedor ? '\nvendido por ' + o.vendedor : ''}${o.fonte ? '\nvia ' + o.fonte : ''}`)}">
+          <span class="g-rotulo">${esc(o.loja)}</span>
+          <span class="g-trilho"><i class="g-barra ${i === 0 ? 'melhor' : ''}" style="width:${Math.max(4, (o.preco / max) * 100)}%"></i></span>
+          <span class="g-valor">${brl(o.preco)}${i > 0 ? `<small>+${brl(o.preco - linhas[0].preco)}</small>` : '<small>mais barato</small>'}</span>
+        </a>`).join('')}
+      </div>
+      <div class="card grafico">
+        <div class="g-titulo">Onde cada oferta cai</div>
+        <div class="g-sub">cada ponto é uma oferta · linha tracejada = preço típico ${brl(med)}</div>
+        <div class="faixa">
+          ${lojasFaixa.map((l) => `<div class="f-linha"><span class="g-rotulo">${esc(l)}</span><span class="f-trilho">
+            <span class="f-mediana" style="left:${pos(med)}%"></span>
+            ${base.filter((o) => o.loja === l).map((o) => `<a class="f-ponto ${o.preco === min ? 'melhor' : ''}" target="_blank" rel="noopener" href="${esc(o.url)}" style="left:${pos(o.preco)}%" data-tip="${esc(`${o.loja} — ${brl(o.preco)}\n${o.nome}`)}"></a>`).join('')}
+          </span></div>`).join('')}
+          <div class="f-eixo"><span>${brl(min)}</span><span>${brl(max)}</span></div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function graficoSimilares() {
+    const linhas = estado.partes.map((p) => ({ p, ...melhorDaParte(p) })).filter((l) => l.melhor);
+    if (linhas.length < 2) return '';
+    const max = Math.max(...linhas.map((l) => l.melhor.preco));
+    const menor = Math.min(...linhas.map((l) => l.melhor.preco));
+    return `<div class="card grafico">
+      <div class="g-titulo">Menor preço de cada produto</div>
+      <div class="g-sub">melhor oferta em loja confiável · clique para abrir</div>
+      ${linhas.map((l) => `<a class="g-linha alto" target="_blank" rel="noopener" href="${esc(l.melhor.url)}" data-tip="${esc(`${l.melhor.nome}\n${l.melhor.loja} — ${brl(l.melhor.preco)}`)}">
+        <span class="g-rotulo">${l.melhor.imagem ? `<img src="${esc(l.melhor.imagem)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${esc(l.p.termo)}</span>
+        <span class="g-trilho"><i class="g-barra ${l.melhor.preco === menor ? 'melhor' : ''}" style="width:${Math.max(4, (l.melhor.preco / max) * 100)}%"></i></span>
+        <span class="g-valor">${brl(l.melhor.preco)}<small>${esc(l.melhor.loja)} · ${l.lojas.length} loja(s)</small></span>
+      </a>`).join('')}
+    </div>`;
+  }
+
+  function seletorVisao() {
+    return `<div class="seg" role="tablist">
+      <button class="${estado.visao === 'rapida' ? 'on' : ''}" data-visao="rapida">⚡ Rápida</button>
+      <button class="${estado.visao === 'completa' ? 'on' : ''}" data-visao="completa">🔍 Completa</button>
+    </div>`;
+  }
+
   function tabelaSimilares() {
+    // mesma fonte de verdade do veredito e dos gráficos (melhorDaParte)
     const linhas = estado.partes.map((p) => {
-      const { gs } = gruposDaParte(p);
-      const corresp = gs.filter((g) => g.rel >= 0.75 && g.min != null && !g.suspeito).sort((a, b) => a.min - b.min);
-      return { p, g: corresp[0], n: corresp.length };
+      const m = melhorDaParte(p);
+      const comNota = m.ofertas.filter((o) => o.nota && o.avaliacoes).sort((a, b) => b.avaliacoes - a.avaliacoes)[0];
+      return { p, ...m, nota: comNota };
     });
-    const menor = Math.min(...linhas.filter((l) => l.g).map((l) => l.g.min));
+    const menor = Math.min(...linhas.filter((l) => l.melhor).map((l) => l.melhor.preco));
     return `<div class="tabela-wrap"><table>
-      <thead><tr><th>Produto</th><th class="num">Menor preço</th><th>Loja</th><th>Nota</th><th class="num">Ofertas</th><th></th></tr></thead>
-      <tbody>${linhas.map(({ p, g, n }) => `<tr>
-        <th>${esc(p.termo)}${g ? `<div class="pequeno sub" style="font-weight:400">${esc(g.nome.slice(0, 60))}</div>` : ''}</th>
-        <td class="num ${g && g.min === menor ? 'menor' : ''}">${g ? brl(g.min) : p.fim ? '<span class="nv">não achado</span>' : '⏳'}</td>
-        <td>${g ? esc(g.melhor.loja) : ''}</td>
-        <td>${g?.nota ? `★ ${g.nota.toFixed(1).replace('.', ',')} <span class="sub pequeno">(${g.avaliacoes})</span>` : '—'}</td>
-        <td class="num">${n || ''}</td>
-        <td>${g ? `<a class="botao pequeno" target="_blank" rel="noopener" href="${esc(g.melhor.url)}">Ver ↗</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+      <thead><tr><th>Produto</th><th class="num">Menor preço</th><th>Loja</th><th>Nota</th><th class="num">Lojas</th><th></th></tr></thead>
+      <tbody>${linhas.map(({ p, melhor: o, lojas, nota }) => `<tr>
+        <th>${esc(p.termo)}${o ? `<div class="pequeno sub" style="font-weight:400">${esc(o.nome.slice(0, 60))}</div>` : ''}</th>
+        <td class="num ${o && o.preco === menor ? 'menor' : ''}">${o ? brl(o.preco) : p.fim ? '<span class="nv">não achado em loja confiável</span>' : '⏳'}</td>
+        <td>${o ? esc(o.loja) : ''}</td>
+        <td>${nota ? `★ ${nota.nota.toFixed(1).replace('.', ',')} <span class="sub pequeno">(${nota.avaliacoes.toLocaleString('pt-BR')})</span>` : '—'}</td>
+        <td class="num">${lojas.length || ''}</td>
+        <td>${o ? `<a class="botao pequeno" target="_blank" rel="noopener" href="${esc(o.url)}">Ver ↗</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
   function painelCombo() {
@@ -235,7 +444,7 @@
     // melhor loja única: loja que tem todos os itens (que batem com a busca)
     const lojas = [...new Set(estado.partes.flatMap((p) => p.itens.map((i) => i.loja)))];
     const porLoja = lojas.map((l) => {
-      const itens = estado.partes.map((p) => p.itens.filter((i) => i.loja === l && i.preco != null && i.rel >= 0.75).sort((a, b) => a.preco - b.preco)[0]);
+      const itens = estado.partes.map((p) => p.itens.filter((i) => i.loja === l && i.preco != null && i.rel >= 0.75 && (!estado.soConfiaveis || i.conf.ok)).sort((a, b) => a.preco - b.preco)[0]);
       return { loja: l, itens, total: itens.every(Boolean) ? itens.reduce((s, i) => s + i.preco, 0) : null };
     }).filter((x) => x.total != null).sort((a, b) => a.total - b.total);
     const unica = porLoja[0];
@@ -267,20 +476,42 @@
         <option value="preco" ${estado.ordem === 'preco' ? 'selected' : ''}>menor preço</option>
         <option value="nota" ${estado.ordem === 'nota' ? 'selected' : ''}>mais bem avaliado</option></select></label>
       <label class="pequeno"><input type="checkbox" id="soCorr" ${estado.soCorresponde ? 'checked' : ''}> só o que bate com a busca</label>
+      <label class="pequeno" title="esconde lojas desconhecidas e vendedores parceiros de marketplace"><input type="checkbox" id="soConf" ${estado.soConfiaveis ? 'checked' : ''}> só lojas confiáveis</label>
+      ${(() => {
+        const esc_ = partes.reduce((s, p) => s + p.itens.filter((i) => !i.conf.ok && i.rel >= 0.75).length, 0);
+        return estado.soConfiaveis && esc_ ? `<span class="pequeno sub">${esc_} oferta(s) de lojas desconhecidas ou vendedores parceiros escondidas</span>` : '';
+      })()}
     </div>`;
-    let html = '';
+    const rapida = estado.visao === 'rapida';
+    const progresso = (() => {
+      const todas = partes.flatMap((p) => Object.values(p.lojas));
+      const prontas = todas.filter((r) => !r.carregando).length;
+      return todas.length && prontas < todas.length ? `<div class="progresso"><i style="width:${(prontas / todas.length) * 100}%"></i></div><div class="sub pequeno">consultando lojas… ${prontas}/${todas.length}</div>` : '';
+    })();
+    let html = seletorVisao() + progresso;
     if (modo === 'unico') {
-      html = resumoUnico(partes[0]) + controles + blocoParte(partes[0], 0, false);
+      html += rapida
+        ? vereditoRapido(partes[0]) + `<details class="fontes"><summary class="pequeno sub">Lojas consultadas</summary>${statusLojas(partes[0])}</details>`
+        : resumoUnico(partes[0]) + graficoLojas(partes[0]) + controles + blocoParte(partes[0], 0, false);
     } else if (modo === 'similares') {
-      html = `<h3>Comparativo rápido</h3>${tabelaSimilares()}${controles}` +
-        partes.map((p, i) => `<h3 style="margin-top:24px">${esc(p.termo)}</h3>${blocoParte(p, i, true)}`).join('');
+      html += rapida
+        ? `${tabelaSimilares()}`
+        : `${graficoSimilares()}<h3>Comparativo</h3>${tabelaSimilares()}${controles}` +
+          partes.map((p, i) => `<h3 style="margin-top:24px">${esc(p.termo)}</h3>${graficoLojas(p)}${blocoParte(p, i, true)}`).join('');
     } else {
-      html = painelCombo() + controles + partes.map((p, i) => `<h3 style="margin-top:24px">${i + 1}. ${esc(p.termo)}</h3>${blocoParte(p, i, true)}`).join('');
+      html += painelCombo() + (rapida ? '' : controles + partes.map((p, i) => `<h3 style="margin-top:24px">${i + 1}. ${esc(p.termo)}</h3>${blocoParte(p, i, true)}`).join(''));
     }
+    if (rapida && modo !== 'unico') html += `<p class="pequeno sub">Quer ver gráficos, todas as ofertas e trocar itens? Use 🔍 Completa.</p>`;
     container.innerHTML = html;
+    container.querySelectorAll('[data-visao]').forEach((b) => b.addEventListener('click', () => {
+      estado.visao = b.dataset.visao;
+      try { localStorage.setItem('mizan:visao', estado.visao); } catch {}
+      desenhar();
+    }));
     window.scrollTo(0, y);
     container.querySelector('#ordem')?.addEventListener('change', (e) => { estado.ordem = e.target.value; desenhar(); });
     container.querySelector('#soCorr')?.addEventListener('change', (e) => { estado.soCorresponde = e.target.checked; desenhar(); });
+    container.querySelector('#soConf')?.addEventListener('change', (e) => { estado.soConfiaveis = e.target.checked; desenhar(); });
     container.querySelectorAll('[data-escolher]').forEach((b) => b.addEventListener('click', () => {
       estado.partes[Number(b.dataset.escolher)].escolhido = b.dataset.url; desenhar(); window.scrollTo({ top: 0, behavior: 'smooth' });
     }));
@@ -296,5 +527,5 @@
     }));
   }
 
-  window.MizanAoVivo = { iniciar, relevancia, assinatura };
+  window.MizanAoVivo = { iniciar, relevancia, assinatura, API, servidorLigado };
 })();

@@ -73,11 +73,21 @@
     document.title = 'Mizan · ميزان';
     const cats = [...new Set(PESQ.map((p) => p.categoria).filter(Boolean))].sort();
     app.innerHTML = `
-      <h1>Minhas pesquisas</h1>
-      <p class="sub">${PESQ.length} pesquisa(s) salvas. Digite acima para buscar nas pesquisas ou começar uma nova.</p>
+      <section class="boas-vindas">
+        <h1>O que você quer comprar hoje?</h1>
+        <p class="sub">Digite no topo. <b>⚡ Rápida</b> responde se tem, se o preço é bom e se pode comprar. <b>🔍 Completa</b> mostra gráficos, todas as lojas e opções.</p>
+        <div class="exemplos chips">
+          ${['air fryer mondial 5 litros', 'jbl tune 780nc, soundcore space one', 'mouse logitech g305 + teclado logitech k380'].map((e) => `<a class="chip" href="#/buscar/${encodeURIComponent(e)}">${esc(e)}</a>`).join('')}
+        </div>
+      </section>
+      <div class="titulo-secao"><h2>Suas buscas</h2><input id="filtroHist" type="search" placeholder="filtrar histórico…"></div>
+      <div id="historico" class="grade-hist"><div class="sub">Carregando histórico…</div></div>
+      <h2>Pesquisas profundas (com o Claude)</h2>
       ${cats.length ? `<div class="chips" id="cats"><span class="chip on" data-cat="">Todas</span>${cats.map((c) => `<span class="chip" data-cat="${esc(c)}">${esc(c)}</span>`).join('')}</div><br>` : ''}
       <div class="grade" id="lista">${PESQ.map(cartaoPesquisa).join('') || ''}</div>
-      ${PESQ.length ? '' : `<div class="card vazio"><h3>Nenhuma pesquisa ainda</h3><p class="sub">Digite um produto na busca acima para ver os atalhos das lojas e o comando para o Claude.</p></div>`}`;
+      ${PESQ.length ? '' : `<div class="card vazio"><h3>Nenhuma pesquisa profunda ainda</h3><p class="sub">Use /pesquisar no Claude Code.</p></div>`}`;
+    desenharHistorico();
+    document.getElementById('filtroHist').addEventListener('input', (e) => desenharHistorico(e.target.value));
     app.querySelectorAll('[data-cat]').forEach((el) =>
       el.addEventListener('click', () => {
         app.querySelectorAll('[data-cat]').forEach((x) => x.classList.toggle('on', x === el));
@@ -85,6 +95,43 @@
         document.getElementById('lista').innerHTML = PESQ.filter((p) => !c || p.categoria === c).map(cartaoPesquisa).join('');
       }),
     );
+  }
+
+  async function desenharHistorico(filtro = '') {
+    const H = window.MizanHistorico;
+    const alvo = document.getElementById('historico');
+    if (!H || !alvo) return;
+    if (H.online() === null) await H.carregar();
+    const f = semAcento(filtro);
+    const lista = H.lista().filter((h) => !f || semAcento(h.termo).includes(f))
+      .sort((a, b) => (b.favorito - a.favorito) || (a.quando < b.quando ? 1 : -1));
+    const quando = (iso) => {
+      const d = (Date.now() - new Date(iso)) / 864e5;
+      return d < 1 ? 'hoje' : d < 2 ? 'ontem' : d < 7 ? `há ${Math.floor(d)} dias` : new Date(iso).toLocaleDateString('pt-BR');
+    };
+    const tipo = { unico: '', similares: 'comparação', combo: 'combinação' };
+    alvo.innerHTML = lista.length ? lista.slice(0, 60).map((h) => {
+      const r = h.resumo;
+      const delta = r?.menor != null && h.precoAnterior != null && Math.abs(r.menor - h.precoAnterior) >= 1 ? r.menor - h.precoAnterior : 0;
+      return `<div class="card hist">
+        <a class="hist-link" href="#/buscar/${encodeURIComponent(h.termo)}">
+          ${r?.imagem ? `<img class="thumb" src="${esc(r.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;thumb semimg&quot;>🔎</div>'">` : '<div class="thumb semimg">🔎</div>'}
+          <div class="hist-info">
+            <div class="hist-termo">${esc(h.termo)}</div>
+            <div class="pequeno sub">${quando(h.quando)}${h.vezes > 1 ? ` · ${h.vezes}×` : ''}${tipo[h.modo] ? ' · ' + tipo[h.modo] : ''}</div>
+            ${r?.menor != null ? `<div class="hist-preco">${brl(r.menor)} <span class="pequeno sub">${esc(r.loja || '')}</span></div>` : '<div class="pequeno sub">sem oferta confiável</div>'}
+            ${delta ? `<div class="pequeno ${delta < 0 ? 'bom' : 'ruim'}">${delta < 0 ? '▼ caiu' : '▲ subiu'} ${brl(Math.abs(delta))} desde ${new Date(h.quandoAnterior).toLocaleDateString('pt-BR')}</div>` : ''}
+          </div>
+        </a>
+        <div class="hist-acoes">
+          <button class="secundario pequeno" data-fav="${esc(h.termo)}" title="favoritar">${h.favorito ? '★' : '☆'}</button>
+          <a class="botao pequeno" href="#/buscar/${encodeURIComponent(h.termo)}">Buscar de novo</a>
+          <button class="secundario pequeno" data-del="${esc(h.termo)}" title="remover do histórico">✕</button>
+        </div>
+      </div>`;
+    }).join('') : `<div class="card vazio sub">${filtro ? 'Nada no histórico com esse nome.' : 'Suas buscas vão aparecer aqui, com foto, menor preço e se o preço caiu ou subiu desde a última vez.'}</div>`;
+    alvo.querySelectorAll('[data-fav]').forEach((b) => b.addEventListener('click', async () => { await H.favoritar(b.dataset.fav); desenharHistorico(filtro); }));
+    alvo.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => { await H.remover(b.dataset.del); desenharHistorico(filtro); }));
   }
 
   function telaBusca(termo) {
@@ -107,7 +154,9 @@
       <div class="card">${blocoComando(termo)}</div>
       <h2>Abrir direto nas lojas</h2>
       <div class="card">${partes.map((p) => `${partes.length > 1 ? `<h3>${esc(p)}</h3>` : ''}${atalhos(p)}`).join('')}</div>`;
-    window.MizanAoVivo?.iniciar(document.getElementById('aoVivo'), termo);
+    let visao = 'rapida';
+    try { visao = localStorage.getItem('mizan:visao') || 'rapida'; } catch {}
+    window.MizanHistorico?.carregar().finally(() => window.MizanAoVivo?.iniciar(document.getElementById('aoVivo'), termo, visao));
   }
 
   function telaPesquisa(id) {

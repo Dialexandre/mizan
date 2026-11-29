@@ -33,6 +33,30 @@ desfazer, use `-Remover`). O PC precisa estar ligado e sem suspender. Para desli
 A publicação na rede privada foi feita uma vez com `tailscale serve --bg --http=80 5180`; para desfazer,
 use `tailscale serve --http=80 off`.
 
+## Dois modos
+
+- **⚡ Rápida** (padrão): três respostas diretas, **Tem? · Preço bom? · Pode comprar?**, mais a melhor
+  opção com foto e o botão "Comprar". Na mesma tela aparecem as outras opções e o aviso de "subiu/caiu desde a última busca".
+- **🔍 Completa**: gráfico **menor preço por loja**, mapa de **onde cada oferta cai** (com o preço típico),
+  todas as ofertas agrupadas, selo de confiança, voltagem e alerta de preço suspeito.
+
+O modo escolhido fica lembrado.
+
+## Fontes (9 ao vivo)
+
+Comparadores, que cobrem dezenas de lojas, inclusive Magalu, Casas Bahia, Fast Shop e Ponto: **Google Shopping e Zoom**.
+Lojas diretas: **Mercado Livre, Amazon, KaBuM!, Americanas, Carrefour, Pichau e Terabyte**.
+Cada oferta recebe um selo: 🏷 Oficial · ✓ Grande varejo · Parceiro (vendedor terceiro) · ⚠ Desconhecida.
+**"Só lojas confiáveis"** vem ligado por padrão.
+
+## Assistente e histórico
+
+- Enquanto você digita: sugestões com **correção de erro** (✏️ "geladera brastem" → geladeira brastemp),
+  **autocompletar de modelo** (🔎 "jbl tun 780" → jbl tune 780nc) e as suas buscas anteriores (🕘).
+  Use ↑ ↓ Enter, ou Tab para aceitar a sugestão.
+- **Suas buscas** na tela inicial: foto, menor preço, loja, ★ favoritos e "▼ caiu / ▲ subiu desde…".
+  Fica salvo no PC (`dados/historico.json`, fora do GitHub) e aparece também no celular.
+
 ## Como buscar
 
 | Você digita | O que acontece |
