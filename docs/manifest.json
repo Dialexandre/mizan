@@ -1,0 +1,11 @@
+{
+  "name": "Mizan · ميزان",
+  "short_name": "Mizan",
+  "description": "Pese antes de comprar — busca de produtos ao vivo nas lojas do Brasil.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#111418",
+  "theme_color": "#111418",
+  "lang": "pt-BR",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

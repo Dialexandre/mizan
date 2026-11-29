@@ -3,7 +3,9 @@
 //   "jbl tune 780nc, soundcore space 2"    → similares lado a lado
 //   "notebook + mouse + mochila"           → combinação: total mais barato e melhor loja única
 (() => {
-  const API = location.port === '5180' ? '' : 'http://localhost:5180';
+  // Aberto pelo próprio servidor (localhost ou endereço do Tailscale no celular) → mesma origem.
+  // Aberto pelo site público (GitHub Pages) → tenta o Mizan ligado neste mesmo PC.
+  const API = /github\.io$/.test(location.hostname) || location.protocol === 'file:' ? 'http://localhost:5180' : '';
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const brl = (n) => (n == null ? '—' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

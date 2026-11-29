@@ -19,6 +19,20 @@ O site público **https://dialexandre.github.io/mizan/** também usa a busca ao 
 no mesmo PC com o Mizan ligado. Na primeira vez, o Chrome pode pedir permissão para "acessar
 dispositivos da rede local": aceite. Desligado, ele mostra as pesquisas salvas e os atalhos das lojas.
 
+## No celular, de qualquer lugar
+
+O PC continua sendo quem busca nas lojas, porque elas bloqueiam servidores na nuvem. O celular chega até
+ele pela rede privada do **Tailscale**: criptografada, nada fica exposto na internet.
+
+1. No celular, instale o app **Tailscale** e entre com a **mesma conta** do PC.
+2. Abra **http://&lt;nome-do-pc&gt;.&lt;sua-rede&gt;.ts.net**, o endereço que `tailscale serve status` mostra
+   no PC, e use "Adicionar à tela inicial", que vira o app ⚖️ Mizan.
+
+No PC, o Mizan liga sozinho ao entrar no Windows, sem janela (`scripts\autoiniciar.ps1`; para
+desfazer, use `-Remover`). O PC precisa estar ligado e sem suspender. Para desligar o Mizan, use `desligar-mizan.cmd`.
+A publicação na rede privada foi feita uma vez com `tailscale serve --bg --http=80 5180`; para desfazer,
+use `tailscale serve --http=80 off`.
+
 ## Como buscar
 
 | Você digita | O que acontece |
@@ -59,7 +73,9 @@ npm install
 ## Estrutura
 
 ```
-iniciar-mizan.cmd           liga tudo com dois cliques
+iniciar-mizan.cmd           liga tudo com dois cliques (ou só abre, se já estiver ligado)
+desligar-mizan.cmd          desliga o servidor e o Chrome dele
+scripts/autoiniciar.ps1     liga o Mizan sozinho ao entrar no Windows (-Remover desfaz)
 scripts/servidor.mjs        servidor local: interface + busca ao vivo (/api/buscar, /api/verificar)
 scripts/lojas-ao-vivo.mjs   como ler cada loja (Mercado Livre, Amazon, KaBuM!, Americanas)
 scripts/testar-busca.mjs    testa as lojas no terminal: npm run testar-busca -- "termo"
