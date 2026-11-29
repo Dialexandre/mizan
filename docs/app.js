@@ -95,13 +95,19 @@
       semAcento([p.titulo, p.pedido, p.categoria, ...p.produtos.map((x) => `${x.nome} ${x.marca} ${x.modelo}`)].join(' ')).includes(t) ||
       t.split(/\s+/).filter((w) => w.length > 2).every((w) => semAcento(JSON.stringify([p.titulo, p.produtos.map((x) => x.nome)])).includes(w)),
     );
+    const modo = termo.includes('+') ? 'Combinação' : termo.includes(',') ? 'Similares lado a lado' : 'Mesmo produto em todas as lojas';
+    const partes = termo.split(/[+,]/).map((s) => s.trim()).filter(Boolean);
     app.innerHTML = `
       <h1>“${esc(termo)}”</h1>
-      ${achadas.length ? `<h2>Já pesquisado</h2><div class="grade">${achadas.map(cartaoPesquisa).join('')}</div>` : `<p class="sub">Ainda não há pesquisa salva sobre isso.</p>`}
+      <p class="sub pequeno">${modo} · ao vivo agora · <span title="vírgula = comparar similares; + = montar combinação">dica: <code>a, b, c</code> compara similares · <code>a + b + c</code> monta combinação</span></p>
+      ${achadas.length ? `<h2>Já pesquisado a fundo</h2><div class="grade">${achadas.map(cartaoPesquisa).join('')}</div>` : ''}
+      <h2>Ao vivo nas lojas</h2>
+      <div id="aoVivo"></div>
       <h2>Pesquisa profunda com o Claude</h2>
       <div class="card">${blocoComando(termo)}</div>
-      <h2>Buscar agora nas lojas</h2>
-      <div class="card">${atalhos(termo)}</div>`;
+      <h2>Abrir direto nas lojas</h2>
+      <div class="card">${partes.map((p) => `${partes.length > 1 ? `<h3>${esc(p)}</h3>` : ''}${atalhos(p)}`).join('')}</div>`;
+    window.MizanAoVivo?.iniciar(document.getElementById('aoVivo'), termo);
   }
 
   function telaPesquisa(id) {

@@ -88,7 +88,30 @@ ul { padding-left: 1.2rem; margin: .3rem 0; }
 .toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
 .vazio { text-align: center; padding: 40px 16px; }
 
+/* busca ao vivo */
+.controles { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 12px 0; }
+.controles select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--linha); background: var(--card); color: var(--txt); }
+.chip.ok { border-color: var(--bom); color: var(--bom); }
+button.chip { font-weight: 400; }
+.grupos { display: grid; gap: 12px; margin-top: 12px; }
+.grupo { padding: 12px; }
+.grupo-topo { display: flex; gap: 12px; align-items: flex-start; }
+.grupo-info { flex: 1; min-width: 0; }
+.grupo-nome { font-weight: 600; }
+.grupo-preco { font-size: 1.3rem; font-weight: 700; margin-top: 2px; }
+.multi { color: var(--acento); }
+table.ofertas { margin-top: 8px; font-size: .88rem; }
+table.ofertas td { padding: 6px 8px; vertical-align: middle; }
+.menor-linha td, .menor-linha th { background: var(--bom-bg); }
+.tag { display: inline-block; font-size: .72rem; padding: 0 6px; border-radius: 6px; border: 1px solid var(--linha); color: var(--sub); }
+.tag.ok { color: var(--bom); border-color: var(--bom); }
+.botao.pequeno, button.pequeno { padding: 4px 10px; font-size: .82rem; white-space: nowrap; }
+.destaque { border-color: var(--acento); }
+.kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 12px; }
+.kpi { font-size: 1.6rem; font-weight: 700; }
+
 @media (max-width: 600px) {
+  table.ofertas td:nth-child(2) { display: none; }
   h1 { font-size: 1.3rem; }
   .topo { gap: 8px; position: static; }
   .busca { min-width: 100%; }

@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "pesquisa", "runtimeExecutable": "node", "runtimeArgs": ["scripts/servir.mjs"], "port": 5180 }
+    { "name": "pesquisa", "runtimeExecutable": "node", "runtimeArgs": ["scripts/servidor.mjs"], "port": 5180 }
   ]
 }

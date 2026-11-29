@@ -3,39 +3,52 @@
 
 *Mizan* é "balança" em árabe: cada opção pesada com justiça, sem preço nem opinião inventada.
 
-Central pessoal de pesquisa de compras, com foco no Brasil: pergunte por qualquer produto e receba
-**veredito, preços por loja (com data), ranking ajustável, comparativo técnico, opiniões de compradores,
-imagens, alertas e checklist** antes de comprar.
+Central pessoal de pesquisa de compras com foco no Brasil, em duas camadas:
 
-**🌐 Abrir: https://dialexandre.github.io/mizan/**
+1. **Busca ao vivo:** digite e veja na hora preço, foto, nota e vendedor no Mercado Livre, na Amazon,
+   na KaBuM! e na Americanas. O mesmo produto aparece agrupado entre as lojas, com o menor preço em destaque.
+2. **Pesquisa profunda com o Claude:** veredito, comparativo técnico, opiniões, alertas e checklist,
+   salvos e publicados.
 
-## Como usar
+## Ligar (no seu PC)
 
-**Pesquisar algo novo** — abra o Claude Code nesta pasta e digite:
+**Dois cliques em `iniciar-mizan.cmd`**, ou `npm start`. Abre http://localhost:5180.
+
+A busca ao vivo roda no seu computador porque as lojas bloqueiam buscas feitas direto de sites.
+O site público **https://dialexandre.github.io/mizan/** também usa a busca ao vivo quando é aberto
+no mesmo PC com o Mizan ligado. Na primeira vez, o Chrome pode pedir permissão para "acessar
+dispositivos da rede local": aceite. Desligado, ele mostra as pesquisas salvas e os atalhos das lojas.
+
+## Como buscar
+
+| Você digita | O que acontece |
+|---|---|
+| `jbl tune 780nc` | **Mesmo produto em todas as lojas**: ofertas agrupadas, menor preço, preço típico, economia, alerta de preço suspeito |
+| `jbl tune 780nc, soundcore space one, sony wh-ch720n` | **Similares lado a lado**: tabela com o melhor preço, a loja e a nota de cada um |
+| `mouse logitech g305 + teclado k380 + webcam c920` | **Combinação**: total mais barato entre lojas e melhor total **numa loja só** (um frete). Clique em "Usar" para trocar um item |
+
+Dicas: marca + modelo dá o melhor resultado. "Só o que bate com a busca" esconde acessórios e
+modelos parecidos. Anúncios **patrocinados** vêm marcados. Preço muito abaixo da média gera alerta,
+pois pode ser golpe, produto usado ou falsificação.
+
+**Mercado Livre pedindo "não sou robô"?** Clique no botão que aparece. A janela do Chrome do Mizan
+vem para a frente, você resolve uma vez e a liberação fica guardada.
+**Magalu e Casas Bahia** bloqueiam qualquer busca automática, por isso aparecem só como atalho.
+
+## Pesquisa profunda (Claude Code nesta pasta)
 
 ```
 /pesquisar air fryer 5 litros até R$ 500, para família de 4
 /pesquisar notebook para programar e jogar leve, até R$ 5.000
-/pesquisar iPhone 16 128GB — onde está mais barato?
+/atualizar-precos <id>      (antes de comprar)
 ```
 
-O Claude busca reviews, abre as páginas das lojas brasileiras, anota preço à vista/parcelado,
-vendedor, frete, especificações oficiais, notas de compradores e Reclame Aqui, salva em
-`pesquisas/` e atualiza a interface.
-
-**Atualizar preços** antes de comprar: `/atualizar-precos <id>` (ou `todas`).
-
-**Ver as pesquisas** — abra `docs/index.html` no navegador (funciona sem servidor), ou o
-GitHub Pages do repositório se estiver ativo. Na interface:
-
-- Busca no topo: procura nas pesquisas salvas e mostra atalhos para Mercado Livre, Amazon, Magalu,
-  KaBuM!, Zoom, Buscapé, Google Shopping, Reclame Aqui, YouTube…, além do comando pronto para copiar.
-- Em cada pesquisa: veredito → preços por loja (menor em verde) → ranking com **pesos que você ajusta**
-  → especificações (com "mostrar só diferenças") → prós, contras, opiniões e alertas → checklist de compra.
+O Claude lê reviews, abre as páginas das lojas (`scripts/pagina.mjs`), anota preço, vendedor,
+frete, especificações oficiais e opiniões, salva em `pesquisas/` e publica no site.
 
 ## Instalação (uma vez)
 
-Precisa de Node 18+ e Google Chrome instalado.
+Precisa de Node 18+ e do Google Chrome.
 
 ```
 git clone https://github.com/Dialexandre/mizan.git
@@ -46,14 +59,16 @@ npm install
 ## Estrutura
 
 ```
-pesquisas/           um JSON por pesquisa (fonte de verdade)
-docs/                interface (index.html, app.js, style.css, lojas.js, dados.js gerado)
-scripts/build.mjs    valida os JSON e gera docs/dados.js
-scripts/pagina.mjs   abre páginas de loja no Chrome real e extrai preço/nota/vendedor/imagem
-scripts/servir.mjs   servidor local opcional (http://localhost:5180)
-.claude/commands/    /pesquisar e /atualizar-precos
-CLAUDE.md            método e formato dos dados
+iniciar-mizan.cmd           liga tudo com dois cliques
+scripts/servidor.mjs        servidor local: interface + busca ao vivo (/api/buscar, /api/verificar)
+scripts/lojas-ao-vivo.mjs   como ler cada loja (Mercado Livre, Amazon, KaBuM!, Americanas)
+scripts/testar-busca.mjs    testa as lojas no terminal: npm run testar-busca -- "termo"
+scripts/pagina.mjs          abre uma página de produto no Chrome real e extrai os dados
+scripts/build.mjs           valida as pesquisas e gera docs/dados.js
+docs/                       interface (app.js, ao-vivo.js, style.css, lojas.js, dados.js)
+pesquisas/                  um JSON por pesquisa profunda
+.claude/commands/           /pesquisar e /atualizar-precos
 ```
 
-Regra principal: **nada inventado**. Preço, nota e link que não foram verificados aparecem como
-"não verificado". Preço sempre tem data — confira na loja antes de pagar.
+Regra principal: **nada inventado**. Preço, nota e link não verificados aparecem como
+"não verificado". Preço sempre tem data. Confira na loja antes de pagar.

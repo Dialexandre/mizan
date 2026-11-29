@@ -10,6 +10,11 @@ Sempre responder em **português do Brasil**.
 
 - `/pesquisar <o que você quer>` — pesquisa profunda nova (ver `.claude/commands/pesquisar.md`).
 - `/atualizar-precos <arquivo ou id>` — revisita as ofertas de uma pesquisa e guarda o histórico.
+- `npm start` / `iniciar-mizan.cmd` — servidor local com a **busca ao vivo** (`scripts/servidor.mjs`).
+  Extratores por loja em `scripts/lojas-ao-vivo.mjs`; teste no terminal com
+  `node scripts/testar-busca.mjs "termo"`. Se uma loja mudar o site e parar de trazer itens, é ali que se corrige.
+  Para achar candidatos no `/pesquisar`, a busca ao vivo é um bom ponto de partida:
+  `curl -N "http://localhost:5180/api/buscar?q=termo"` (se o servidor estiver ligado).
 - `node scripts/pagina.mjs <url> [...]` — abre páginas de loja no Chrome real e extrai preço, imagem,
   nota, avaliações e vendedor (Amazon, Mercado Livre e Magalu bloqueiam WebFetch). Primeira vez: `npm install`.
 - `node scripts/build.mjs` — valida todos os JSON e regenera `docs/dados.js`. **Rodar sempre** depois de

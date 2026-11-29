@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "servir": "node scripts/servir.mjs",
+    "start": "node scripts/servidor.mjs",
+    "testar-busca": "node scripts/testar-busca.mjs",
     "pagina": "node scripts/pagina.mjs"
   },
   "dependencies": {
