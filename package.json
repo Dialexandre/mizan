@@ -1,0 +1,15 @@
+{
+  "name": "mizan",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mizan (ميزان) — pese antes de comprar. Pesquisa de produtos com foco no Brasil.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "servir": "node scripts/servir.mjs",
+    "pagina": "node scripts/pagina.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.1"
+  }
+}

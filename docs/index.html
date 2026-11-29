@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mizan · ميزان</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <a href="#/" class="marca" title="Mizan (ميزان) = balança: cada opção pesada com justiça">⚖️ Mizan <span class="lema">ميزان · pese antes de comprar</span></a>
+    <form id="busca" class="busca" autocomplete="off">
+      <input id="termo" type="search" placeholder="O que você quer comprar? ex.: air fryer 5L, notebook para programar até 5 mil">
+      <button type="submit">Buscar</button>
+    </form>
+  </header>
+  <main id="app"></main>
+  <footer class="rodape">Preços mudam todo dia — confira na loja antes de pagar. Dados gerados por <code>/pesquisar</code> no Claude Code.</footer>
+  <script src="lojas.js"></script>
+  <script src="dados.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

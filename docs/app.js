@@ -1,0 +1,294 @@
+(() => {
+  const PESQ = window.PESQUISAS || [];
+  const LOJAS = window.LOJAS || [];
+  const app = document.getElementById('app');
+
+  // ---------- utilidades ----------
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = (n) => (n == null ? null : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+  const dataBR = (d) => (d ? d.split('-').reverse().join('/') : '');
+  const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const urlSegura = (u) => (/^https?:\/\//.test(u || '') ? u : null);
+  const store = {
+    get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem storage: segue */ } },
+  };
+  const img = (src, alt, cls = 'thumb') =>
+    urlSegura(src)
+      ? `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;${cls} semimg&quot;>📦</div>'">`
+      : `<div class="${cls} semimg">📦</div>`;
+
+  const ofertasValidas = (p) => (p.ofertas || []).filter((o) => o.preco != null);
+  const menorOferta = (p) => ofertasValidas(p).sort((a, b) => a.preco - b.preco)[0] || null;
+  const diasDesde = (d) => (d ? Math.floor((Date.now() - new Date(d + 'T12:00:00')) / 864e5) : null);
+
+  function pontuacao(pesq, pesos) {
+    const crits = pesq.criterios || [];
+    const somaPesos = crits.reduce((s, c) => s + (pesos[c.id] ?? c.peso), 0) || 1;
+    return Object.fromEntries(
+      pesq.produtos.map((p) => {
+        let total = 0;
+        for (const c of crits) total += (p.notas?.[c.id] ?? 0) * (pesos[c.id] ?? c.peso);
+        return [p.id, total / somaPesos];
+      }),
+    );
+  }
+
+  function linkLoja(l, termo) {
+    const q = encodeURIComponent(termo.trim());
+    const h = encodeURIComponent(semAcento(termo).trim().replace(/\s+/g, '-'));
+    return l.url.replace('{q}', q).replace('{h}', h);
+  }
+
+  function atalhos(termo) {
+    const grupos = [...new Set(LOJAS.map((l) => l.grupo))];
+    return grupos
+      .map(
+        (g) => `<div class="grupo-lojas"><b>${esc(g)}</b><div class="chips">${LOJAS.filter((l) => l.grupo === g)
+          .map((l) => `<a class="chip ${l.aviso ? 'aviso' : ''}" target="_blank" rel="noopener" href="${esc(linkLoja(l, termo))}" title="${esc(l.aviso || '')}">${esc(l.nome)}${l.aviso ? ' ⚠' : ''}</a>`)
+          .join('')}</div></div>`,
+      )
+      .join('');
+  }
+
+  function blocoComando(termo) {
+    const cmd = `/pesquisar ${termo}`;
+    return `<div class="comando"><code>${esc(cmd)}</code><button class="secundario" data-copiar="${esc(cmd)}">Copiar</button></div>
+      <p class="sub pequeno">Cole no Claude Code dentro da pasta deste repositório. Ele pesquisa a fundo (lojas BR, preços com data, especificações, opiniões, imagens), salva o JSON e atualiza esta página.</p>`;
+  }
+
+  function cartaoPesquisa(p) {
+    const vencedor = p.produtos.find((x) => x.id === p.recomendacao?.melhorGeral?.produto) || p.produtos[0];
+    const precos = p.produtos.map(menorOferta).filter(Boolean).map((o) => o.preco);
+    const faixa = precos.length ? `${brl(Math.min(...precos))} – ${brl(Math.max(...precos))}` : 'preços não verificados';
+    return `<a class="card lista-pesq" href="#/p/${encodeURIComponent(p.id)}">
+      ${img(vencedor?.imagem, vencedor?.nome)}
+      <div><h3>${esc(p.titulo)}</h3>
+      <div class="sub pequeno">${dataBR(p.data)} · ${p.produtos.length} produtos · ${esc(faixa)}</div>
+      <div class="pequeno">🏆 ${esc(vencedor?.nome || '')}</div></div></a>`;
+  }
+
+  // ---------- telas ----------
+  function telaInicio() {
+    document.title = 'Mizan · ميزان';
+    const cats = [...new Set(PESQ.map((p) => p.categoria).filter(Boolean))].sort();
+    app.innerHTML = `
+      <h1>Minhas pesquisas</h1>
+      <p class="sub">${PESQ.length} pesquisa(s) salvas. Digite acima para buscar nas pesquisas ou começar uma nova.</p>
+      ${cats.length ? `<div class="chips" id="cats"><span class="chip on" data-cat="">Todas</span>${cats.map((c) => `<span class="chip" data-cat="${esc(c)}">${esc(c)}</span>`).join('')}</div><br>` : ''}
+      <div class="grade" id="lista">${PESQ.map(cartaoPesquisa).join('') || ''}</div>
+      ${PESQ.length ? '' : `<div class="card vazio"><h3>Nenhuma pesquisa ainda</h3><p class="sub">Digite um produto na busca acima para ver os atalhos das lojas e o comando para o Claude.</p></div>`}`;
+    app.querySelectorAll('[data-cat]').forEach((el) =>
+      el.addEventListener('click', () => {
+        app.querySelectorAll('[data-cat]').forEach((x) => x.classList.toggle('on', x === el));
+        const c = el.dataset.cat;
+        document.getElementById('lista').innerHTML = PESQ.filter((p) => !c || p.categoria === c).map(cartaoPesquisa).join('');
+      }),
+    );
+  }
+
+  function telaBusca(termo) {
+    document.title = `${termo} — Mizan`;
+    document.getElementById('termo').value = termo;
+    const t = semAcento(termo);
+    const achadas = PESQ.filter((p) =>
+      semAcento([p.titulo, p.pedido, p.categoria, ...p.produtos.map((x) => `${x.nome} ${x.marca} ${x.modelo}`)].join(' ')).includes(t) ||
+      t.split(/\s+/).filter((w) => w.length > 2).every((w) => semAcento(JSON.stringify([p.titulo, p.produtos.map((x) => x.nome)])).includes(w)),
+    );
+    app.innerHTML = `
+      <h1>“${esc(termo)}”</h1>
+      ${achadas.length ? `<h2>Já pesquisado</h2><div class="grade">${achadas.map(cartaoPesquisa).join('')}</div>` : `<p class="sub">Ainda não há pesquisa salva sobre isso.</p>`}
+      <h2>Pesquisa profunda com o Claude</h2>
+      <div class="card">${blocoComando(termo)}</div>
+      <h2>Buscar agora nas lojas</h2>
+      <div class="card">${atalhos(termo)}</div>`;
+  }
+
+  function telaPesquisa(id) {
+    const p = PESQ.find((x) => x.id === id);
+    if (!p) { app.innerHTML = `<div class="card vazio"><h3>Pesquisa não encontrada</h3><a href="#/">Voltar</a></div>`; return; }
+    document.title = `${p.titulo} — Mizan`;
+    const chavePesos = `pesos:${p.id}`;
+    const chaveSel = `sel:${p.id}`;
+    const chaveCheck = `check:${p.id}`;
+    let pesos = store.get(chavePesos, {});
+    let selecionados = store.get(chaveSel, p.produtos.map((x) => x.id));
+    const prodById = Object.fromEntries(p.produtos.map((x) => [x.id, x]));
+    const idadePreco = diasDesde(p.produtos.flatMap(ofertasValidas).map((o) => o.verificadoEm).sort()[0]);
+
+    const recCard = (rotulo, r) => {
+      const prod = r && prodById[r.produto];
+      if (!prod) return '';
+      const m = menorOferta(prod);
+      return `<div class="card rec">
+        <div class="selo">${rotulo}</div>
+        ${img(prod.imagem, prod.nome, 'thumb grande')}
+        <h3>${esc(prod.nome)}</h3>
+        <div class="preco">${m ? brl(m.preco) : '<span class="nv">preço não verificado</span>'}</div>
+        ${m ? `<div class="sub pequeno">${esc(m.loja)}${m.vendedor && m.vendedor !== m.loja ? ' · vendido por ' + esc(m.vendedor) : ''} · ${dataBR(m.verificadoEm)}</div>` : ''}
+        <p class="pequeno">${esc(r.motivo)}</p>
+        ${m && urlSegura(m.url) ? `<a class="botao" target="_blank" rel="noopener" href="${esc(m.url)}">Ver na loja ↗</a>` : ''}
+      </div>`;
+    };
+
+    const fixo = `
+      <a href="#/" class="pequeno">← Todas as pesquisas</a>
+      <h1>${esc(p.titulo)}</h1>
+      <div class="sub pequeno">Pesquisado em ${dataBR(p.data)}${p.categoria ? ' · ' + esc(p.categoria) : ''}${p.contexto?.orcamento ? ' · Orçamento: ' + esc(p.contexto.orcamento) : ''}${p.contexto?.uso ? ' · Uso: ' + esc(p.contexto.uso) : ''}</div>
+      ${idadePreco != null && idadePreco > 7 ? `<div class="alerta">⚠ Os preços mais antigos têm ${idadePreco} dias. Rode <code>/atualizar-precos ${esc(p.id)}</code> antes de comprar.</div>` : ''}
+      <nav class="toc">${['Veredito', 'Preços', 'Ranking', 'Especificações', 'Produtos', 'Antes de comprar', 'Fontes'].map((s) => `<a class="chip" href="javascript:void 0" data-ir="${s}">${s}</a>`).join('')}</nav>
+
+      <section id="Veredito" class="card"><p class="veredito">${esc(p.resumo)}</p></section>
+      <div class="recs">${recCard('🏆 Melhor geral', p.recomendacao?.melhorGeral)}${recCard('💰 Custo-benefício', p.recomendacao?.custoBeneficio)}${recCard('💎 Premium', p.recomendacao?.premium)}</div>
+
+      <h2>Comparar</h2>
+      <div class="chips" id="sel">${p.produtos.map((x) => `<span class="chip" data-prod="${esc(x.id)}">${esc(x.nome)}</span>`).join('')}</div>
+      <div id="dinamico"></div>`;
+    app.innerHTML = fixo;
+
+    const desenhar = () => {
+      const prods = p.produtos.filter((x) => selecionados.includes(x.id));
+      app.querySelectorAll('[data-prod]').forEach((el) => el.classList.toggle('on', selecionados.includes(el.dataset.prod)));
+      const notas = pontuacao(p, pesos);
+      const ranking = [...prods].sort((a, b) => notas[b.id] - notas[a.id]);
+
+      // preços: produto x loja
+      const lojas = [...new Set(prods.flatMap((x) => (x.ofertas || []).map((o) => o.loja)))];
+      const menorGeral = Math.min(...prods.map(menorOferta).filter(Boolean).map((o) => o.preco));
+      const tabelaPrecos = `<div class="tabela-wrap"><table>
+        <thead><tr><th>Produto</th><th class="num">Menor preço</th>${lojas.map((l) => `<th class="num">${esc(l)}</th>`).join('')}</tr></thead>
+        <tbody>${prods.map((x) => {
+          const m = menorOferta(x);
+          return `<tr><th>${esc(x.nome)}${x.referenciaPreco ? `<div class="sub pequeno" style="font-weight:400;white-space:normal">${esc(x.referenciaPreco)}</div>` : ''}</th>
+            <td class="num ${m && m.preco === menorGeral ? 'menor' : ''}">${m ? brl(m.preco) : '<span class="nv">—</span>'}</td>
+            ${lojas.map((l) => {
+              const o = (x.ofertas || []).find((y) => y.loja === l);
+              if (!o) return '<td class="num nv">—</td>';
+              if (o.preco == null) return `<td class="num nv" title="${esc(o.observacao || '')}">não verificado</td>`;
+              const det = [o.parcelas && o.precoParcelado ? `${o.parcelas}: ${brl(o.precoParcelado)}` : o.parcelas, o.frete, o.vendedor && o.vendedor !== l ? 'vend.: ' + o.vendedor : '', o.lojaOficial ? 'loja oficial' : '', o.observacao].filter(Boolean).join(' · ');
+              return `<td class="num ${m && o === m ? 'menor' : ''}"><a target="_blank" rel="noopener" href="${esc(urlSegura(o.url) || '#')}">${brl(o.preco)}</a>
+                <div class="sub pequeno" style="font-weight:400;white-space:normal;max-width:220px;margin-left:auto">${esc(det)} · ${dataBR(o.verificadoEm)}</div></td>`;
+            }).join('')}</tr>`;
+        }).join('')}</tbody></table></div>
+        <p class="sub pequeno">Preço à vista/Pix. Verde = menor preço do produto; verde forte na 2ª coluna = mais barato da comparação.</p>`;
+
+      // ranking ponderado com pesos ajustáveis
+      const crits = p.criterios || [];
+      const tabelaRanking = `<div class="card">
+        <p class="sub pequeno" style="margin-top:0">Ajuste o quanto cada critério importa para você (0 = ignora, 5 = essencial). O ranking recalcula na hora.</p>
+        <div class="pesos">${crits.map((c) => `<div><label><span>${esc(c.nome)}</span><b data-peso-val="${esc(c.id)}">${pesos[c.id] ?? c.peso}</b></label>
+          <input type="range" min="0" max="5" step="1" value="${pesos[c.id] ?? c.peso}" data-peso="${esc(c.id)}"></div>`).join('')}</div>
+        <button class="secundario" id="resetPesos">Voltar aos pesos sugeridos</button>
+        ${(() => {
+          const mg = prodById[p.recomendacao?.melhorGeral?.produto];
+          return mg && ranking[0] && ranking[0].id !== mg.id && selecionados.includes(mg.id)
+            ? `<div class="alerta" style="margin-bottom:0">Com estes pesos, o 1º lugar é <b>${esc(ranking[0].nome)}</b>; o veredito escolheu <b>${esc(mg.nome)}</b> como melhor geral: ${esc(p.recomendacao.melhorGeral.motivo)}</div>`
+            : '';
+        })()}</div>
+        <div class="tabela-wrap" style="margin-top:12px"><table>
+        <thead><tr><th>#</th><th>Produto</th><th>Nota final</th>${crits.map((c) => `<th class="num">${esc(c.nome)}</th>`).join('')}<th class="num">Menor preço</th></tr></thead>
+        <tbody>${ranking.map((x, i) => `<tr><td>${i + 1}º</td><th>${esc(x.nome)}</th>
+          <td><div style="display:flex;gap:8px;align-items:center"><b>${notas[x.id].toFixed(1)}</b><div class="barra"><i style="width:${notas[x.id] * 10}%"></i></div></div></td>
+          ${crits.map((c) => {
+            const v = x.notas?.[c.id];
+            const melhor = Math.max(...prods.map((y) => y.notas?.[c.id] ?? -1));
+            return `<td class="num ${v === melhor && prods.length > 1 ? 'menor' : ''}" title="${esc(x.justificativaNotas?.[c.id] || '')}">${v ?? '—'}</td>`;
+          }).join('')}
+          <td class="num">${brl(menorOferta(x)?.preco) || '—'}</td></tr>`).join('')}</tbody></table></div>`;
+
+      // especificações
+      const chaves = [...new Set(prods.flatMap((x) => Object.keys(x.especificacoes || {})))];
+      const soDif = store.get('soDif', false);
+      const linhasSpec = chaves.map((k) => {
+        const vals = prods.map((x) => x.especificacoes?.[k] ?? null);
+        const difere = new Set(vals.map((v) => semAcento(v ?? ''))).size > 1;
+        return { k, vals, difere };
+      }).filter((l) => !soDif || l.difere);
+      const tabelaSpecs = `<label class="pequeno"><input type="checkbox" id="soDif" ${soDif ? 'checked' : ''}> Mostrar só o que é diferente</label>
+        <div class="tabela-wrap" style="margin-top:8px"><table>
+        <thead><tr><th></th>${prods.map((x) => `<th>${esc(x.nome)}</th>`).join('')}</tr></thead>
+        <tbody>${linhasSpec.map((l) => `<tr class="${l.difere ? 'difere' : ''}"><th>${esc(l.k)}</th>${l.vals.map((v) => `<td>${v == null ? '<span class="nv">—</span>' : esc(v)}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table></div><p class="sub pequeno">Linhas destacadas = os produtos diferem nesse item.</p>`;
+
+      // cartões detalhados
+      const cartoes = `<div class="prod-cards">${prods.map((x) => {
+        const o = x.opinioes || {};
+        return `<div class="card">
+          ${img(x.imagem, x.nome, 'thumb grande')}
+          <h3>${esc(x.nome)}</h3>
+          <div class="sub pequeno">${esc(x.resumo || '')}</div>
+          ${o.nota != null ? `<p><span class="estrelas">★ ${o.nota.toString().replace('.', ',')}/${o.escala || 5}</span> <span class="sub pequeno">${o.avaliacoes ? o.avaliacoes.toLocaleString('pt-BR') + ' avaliações' : ''}${o.fontes?.length ? ' · ' + esc(o.fontes.join(', ')) : ''}</span></p>` : '<p class="nv pequeno">sem nota de compradores verificada</p>'}
+          ${o.resumo ? `<p class="pequeno">${esc(o.resumo)}</p>` : ''}
+          ${x.pros?.length ? `<ul class="pros">${x.pros.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+          ${x.contras?.length ? `<ul class="contras">${x.contras.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+          ${(x.alertas || []).map((a) => `<div class="alerta">⚠ ${esc(a)}</div>`).join('')}
+          ${o.reviews?.length ? `<div class="pequeno"><b>Reviews:</b> ${o.reviews.map((r) => `<a target="_blank" rel="noopener" href="${esc(urlSegura(r.url) || '#')}">${esc(r.fonte)}</a>${r.veredito ? ' — ' + esc(r.veredito) : ''}`).join('<br>')}</div>` : ''}
+          ${x.historicoPrecos?.length > 1 ? `<div class="pequeno sub">Histórico: ${x.historicoPrecos.map((h) => `${dataBR(h.data)} ${brl(h.menor)}`).join(' → ')}</div>` : ''}
+          <div class="chips" style="margin-top:10px">
+            ${urlSegura(x.paginaOficial) ? `<a class="chip" target="_blank" rel="noopener" href="${esc(x.paginaOficial)}">Site oficial</a>` : ''}
+            ${LOJAS.filter((l) => ['Google Shopping', 'Zoom', 'Reclame Aqui', 'YouTube (review)'].includes(l.nome)).map((l) => `<a class="chip" target="_blank" rel="noopener" href="${esc(linkLoja(l, x.nome))}">${esc(l.nome)}</a>`).join('')}
+          </div></div>`;
+      }).join('')}</div>`;
+
+      const marcados = store.get(chaveCheck, {});
+      const antes = `<div class="card">
+        ${(p.armadilhas || []).map((a) => `<div class="alerta">⚠ ${esc(a)}</div>`).join('')}
+        <div class="checklist">${(p.checklist || []).map((c, i) => `<label><input type="checkbox" data-check="${i}" ${marcados[i] ? 'checked' : ''}><span>${esc(c)}</span></label>`).join('')}</div></div>`;
+
+      const fontes = `<div class="card pequeno"><ul>${(p.fontes || []).map((f) => `<li><a target="_blank" rel="noopener" href="${esc(urlSegura(f.url) || '#')}">${esc(f.titulo || f.url)}</a></li>`).join('')}</ul>
+        ${p.pedido ? `<p class="sub">Pedido original: “${esc(p.pedido)}”</p>` : ''}</div>`;
+
+      document.getElementById('dinamico').innerHTML = prods.length
+        ? `<h2 id="Preços">Preços por loja</h2>${tabelaPrecos}
+           <h2 id="Ranking">Ranking ponderado</h2>${tabelaRanking}
+           <h2 id="Especificações">Especificações técnicas</h2>${tabelaSpecs}
+           <h2 id="Produtos">Produtos, opiniões e alertas</h2>${cartoes}
+           <h2 id="Antes de comprar">Antes de comprar</h2>${antes}
+           <h2 id="Fontes">Fontes</h2>${fontes}`
+        : '<p class="sub">Selecione ao menos um produto acima.</p>';
+
+      // eventos da parte dinâmica
+      app.querySelectorAll('[data-peso]').forEach((el) => el.addEventListener('input', () => {
+        pesos = { ...pesos, [el.dataset.peso]: Number(el.value) };
+        store.set(chavePesos, pesos);
+        const y = window.scrollY; desenhar(); window.scrollTo(0, y);
+      }));
+      document.getElementById('resetPesos')?.addEventListener('click', () => { pesos = {}; store.set(chavePesos, pesos); desenhar(); });
+      document.getElementById('soDif')?.addEventListener('change', (e) => { store.set('soDif', e.target.checked); const y = window.scrollY; desenhar(); window.scrollTo(0, y); });
+      app.querySelectorAll('[data-check]').forEach((el) => el.addEventListener('change', () => {
+        const m = store.get(chaveCheck, {}); m[el.dataset.check] = el.checked; store.set(chaveCheck, m);
+      }));
+    };
+
+    app.querySelectorAll('[data-prod]').forEach((el) => el.addEventListener('click', () => {
+      const id = el.dataset.prod;
+      selecionados = selecionados.includes(id) ? selecionados.filter((x) => x !== id) : [...selecionados, id];
+      store.set(chaveSel, selecionados);
+      desenhar();
+    }));
+    app.querySelectorAll('[data-ir]').forEach((el) => el.addEventListener('click', () => document.getElementById(el.dataset.ir)?.scrollIntoView({ behavior: 'smooth' })));
+    desenhar();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- roteamento ----------
+  function rota() {
+    const h = decodeURIComponent(location.hash.slice(1) || '/');
+    if (h.startsWith('/p/')) return telaPesquisa(h.slice(3));
+    if (h.startsWith('/buscar/')) return telaBusca(h.slice(8));
+    document.getElementById('termo').value = '';
+    telaInicio();
+  }
+  document.getElementById('busca').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const t = document.getElementById('termo').value.trim();
+    location.hash = t ? '/buscar/' + encodeURIComponent(t) : '/';
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-copiar]');
+    if (!b) return;
+    navigator.clipboard?.writeText(b.dataset.copiar).then(() => { b.textContent = 'Copiado ✓'; setTimeout(() => (b.textContent = 'Copiar'), 1500); });
+  });
+  window.addEventListener('hashchange', rota);
+  rota();
+})();
