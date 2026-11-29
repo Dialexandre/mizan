@@ -10,7 +10,9 @@ Sempre responder em **português do Brasil**.
 
 - `/pesquisar <o que você quer>` — pesquisa profunda nova (ver `.claude/commands/pesquisar.md`).
 - `/atualizar-precos <arquivo ou id>` — revisita as ofertas de uma pesquisa e guarda o histórico.
-- `npm start` / `iniciar-mizan.cmd` — servidor local com a **busca ao vivo** (`scripts/servidor.mjs`).
+- `npm start` / `iniciar-mizan.cmd` — servidor local com a **busca ao vivo** (`scripts/servidor.mjs`). Lojas em
+  `scripts/lojas-ao-vivo.mjs` (Chrome, VTEX, Shopify); categorias e roteamento em `scripts/categorias.mjs`.
+  Loja nova VTEX/Shopify = uma linha na lista certa (teste antes a API pública).
   Extratores por loja em `scripts/lojas-ao-vivo.mjs`; teste no terminal com
   `node scripts/testar-busca.mjs "termo"`. Se uma loja mudar o site e parar de trazer itens, é ali que se corrige.
   Para achar candidatos no `/pesquisar`, a busca ao vivo é um bom ponto de partida:

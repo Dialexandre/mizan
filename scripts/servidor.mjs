@@ -8,6 +8,7 @@ import { join, extname, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { LOJAS_AO_VIVO, LOJAS_SO_ATALHO, buscarNaLoja } from './lojas-ao-vivo.mjs';
+import { CATEGORIAS, lojasPara } from './categorias.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = join(RAIZ, 'docs');
@@ -90,7 +91,7 @@ function salvarHistorico(lista) {
 const RITMO = { ml: { intervaloMs: 4000, cacheMs: 30 * 60 * 1000 }, google: { intervaloMs: 2500, cacheMs: 30 * 60 * 1000 } };
 
 // no máximo 6 abas carregando ao mesmo tempo (uma combinação de 3 itens pediria 27)
-const MAX_ABAS = 6;
+const MAX_ABAS = 7;
 let abasAtivas = 0;
 const esperandoAba = [];
 async function comAba(fn) {
@@ -118,8 +119,9 @@ async function buscar(loja, termo) {
   const chave = `${loja.id}|${termo.toLowerCase()}`;
   const c = cache.get(chave);
   if (c && Date.now() - c.quando < (RITMO[loja.id]?.cacheMs || CACHE_MS)) return { ...c.resultado, doCache: true };
-  const ctx = await chrome();
-  const r = await naFila(loja.id, () => comAba(() => buscarNaLoja(ctx, loja, termo)));
+  // lojas com busca pública (VTEX/Shopify) não usam aba do Chrome: rápidas e sem fila
+  const ctx = loja.api ? null : await chrome();
+  const r = loja.api ? await buscarNaLoja(null, loja, termo) : await naFila(loja.id, () => comAba(() => buscarNaLoja(ctx, loja, termo)));
   r.verificadoEm = new Date().toISOString();
   if (r.ok) cache.set(chave, { quando: Date.now(), resultado: r });
   return r;
@@ -144,7 +146,10 @@ createServer(async (req, res) => {
       const ctx = await chrome();
       for (const l of LOJAS_AO_VIVO.filter((x) => x.login)) contas[l.id] = await logado(ctx, l);
     } catch { /* Chrome ainda abrindo */ }
-    res.end(JSON.stringify({ ok: true, lojas: LOJAS_AO_VIVO.map((l) => l.nome), soAtalho: LOJAS_SO_ATALHO, contas }));
+    res.end(JSON.stringify({
+      ok: true, lojas: LOJAS_AO_VIVO.map((l) => l.nome), soAtalho: LOJAS_SO_ATALHO, contas,
+      categorias: Object.entries(CATEGORIAS).map(([id, c]) => ({ id, nome: c.nome, icone: c.icone, lojas: LOJAS_AO_VIVO.filter((l) => l.cat.includes(id)).map((l) => l.nome) })),
+    }));
     return;
   }
 
@@ -269,13 +274,17 @@ createServer(async (req, res) => {
     if (!termo) { enviar('fim', { erro: 'termo vazio' }); res.end(); return; }
     let aberto = true;
     req.on('close', () => { aberto = false; });
-    enviar('inicio', { termo, lojas: LOJAS_AO_VIVO.map((l) => l.nome), soAtalho: LOJAS_SO_ATALHO });
+    // a categoria escolhe as lojas: gerais sempre + especializadas (beleza, farmácia, pet, casa…)
+    const forcadas = (u.searchParams.get('cats') || '').split(',').filter((c) => CATEGORIAS[c]);
+    const todas = u.searchParams.get('todas') === '1';
+    const { categorias, lojas } = todas ? { categorias: [], lojas: LOJAS_AO_VIVO } : lojasPara(termo, forcadas);
+    enviar('inicio', { termo, categorias, lojas: lojas.map((l) => l.nome), soAtalho: LOJAS_SO_ATALHO, totalLojas: LOJAS_AO_VIVO.length });
     const t0 = Date.now();
     await Promise.all(
-      LOJAS_AO_VIVO.map(async (l) => {
+      lojas.map(async (l) => {
         let r;
         try { r = await buscar(l, termo); } catch (e) { r = { loja: l.nome, id: l.id, ok: false, erro: e.message.split('\n')[0], itens: [] }; }
-        if (aberto) enviar('loja', r);
+        if (aberto) enviar('loja', { ...r, curada: !!l.curada, oficial: !!l.oficial, comparador: !!l.comparador });
       }),
     );
     console.log(`busca "${termo}" em ${Date.now() - t0} ms`);
@@ -295,8 +304,12 @@ createServer(async (req, res) => {
     res.writeHead(404).end('não encontrado');
   }
 }).listen(PORTA, '127.0.0.1', () => {
-  console.log(`⚖️  Mizan ligado em http://localhost:${PORTA}  (busca ao vivo: ${LOJAS_AO_VIVO.map((l) => l.nome).join(', ')})`);
+  console.log(`⚖️  Mizan ligado em http://localhost:${PORTA}  (${LOJAS_AO_VIVO.length} lojas ao vivo, escolhidas pela categoria da busca)`);
   chrome().then(() => console.log('Chrome pronto.')).catch((e) => console.error('Falha ao abrir o Chrome:', e.message));
 });
+
+// Um erro inesperado numa loja (ou no próprio Node) nunca derruba o Mizan: registra e segue.
+process.on('uncaughtException', (e) => console.error(new Date().toISOString(), 'erro inesperado (seguindo):', e?.message || e));
+process.on('unhandledRejection', (e) => console.error(new Date().toISOString(), 'promessa rejeitada (seguindo):', e?.message || e));
 
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { try { await (await ctxPromessa)?.close(); } catch {} process.exit(0); });

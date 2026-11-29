@@ -5,8 +5,9 @@
 
 Central pessoal de pesquisa de compras com foco no Brasil, em duas camadas:
 
-1. **Busca ao vivo:** digite e veja na hora preço, foto, nota e vendedor no Mercado Livre, na Amazon,
-   na KaBuM! e na Americanas. O mesmo produto aparece agrupado entre as lojas, com o menor preço em destaque.
+1. **Busca ao vivo em 54 lojas:** digite e veja na hora preço, foto, nota e vendedor. O Mizan reconhece a
+   categoria (beleza, farmácia, casa, pet…) e consulta as lojas certas. O mesmo produto aparece agrupado
+   entre as lojas, com o menor preço em destaque.
 2. **Pesquisa profunda com o Claude:** veredito, comparativo técnico, opiniões, alertas e checklist,
    salvos e publicados.
 
@@ -42,12 +43,34 @@ use `tailscale serve --http=80 off`.
 
 O modo escolhido fica lembrado.
 
-## Fontes (9 ao vivo)
+## Lojas (54 ao vivo, escolhidas pela categoria)
 
-Comparadores, que cobrem dezenas de lojas, inclusive Magalu, Casas Bahia, Fast Shop e Ponto: **Google Shopping e Zoom**.
-Lojas diretas: **Mercado Livre, Amazon, KaBuM!, Americanas, Carrefour, Pichau e Terabyte**.
-Cada oferta recebe um selo: 🏷 Oficial · ✓ Grande varejo · Parceiro (vendedor terceiro) · ⚠ Desconhecida.
+O Mizan reconhece a categoria pelo que você digita, seja o produto ou a marca: "protetor solar la roche" é
+🧴 Beleza, "ração golden" é 🐾 Pet, "furadeira bosch" é 🔧 Ferramentas. Ele consulta as **lojas gerais
+sempre** e as **especializadas da categoria**. Dá para trocar a categoria ou pedir "todas as lojas" na tela.
+
+| Categoria | Lojas |
+|---|---|
+| Gerais (sempre) | Mercado Livre, Amazon, Americanas, Carrefour + comparadores **Google Shopping** e **Zoom** (trazem Magalu, Casas Bahia, Fast Shop, Ponto…) |
+| 📱 Eletrônicos | KaBuM!, Pichau, Terabyte, Kalunga, iByte, Motorola, Philco, Britânia, WebContinental |
+| 🔌 Eletro / 🏠 Casa | Brastemp, Consul, Arno, Oster, Britânia, Philco, Polishop, WebContinental, KaBuM!, Havan, Leroy Merlin, MadeiraMadeira |
+| 🛋️ Móveis · 🔧 Ferramentas | MadeiraMadeira, Mobly, Leroy Merlin |
+| 🧴 Beleza | O Boticário, Beleza na Web, Época Cosméticos, Sallve, Océane, Creamy, Polishop + farmácias |
+| 💊 Saúde / farmácia | Drogasil, Droga Raia, Panvel, Pague Menos, Drogaria São Paulo, Pacheco, Venancio, Farmácias App |
+| 👕 Moda · 👟 Esporte | Insider, C&A, Hering, Osklen, Nike, Centauro, Decathlon, Mizuno, Asics, Olympikus |
+| 🐾 Pet | Petz, Petlove, Cobasi |
+| 🧸 Infantil · 🛒 Mercado | Ri Happy, PBKids · Atacadão |
+
+São 30 lojas lidas pela **busca pública oficial** das plataformas VTEX e Shopify, rápidas e sem abrir navegador,
+e 24 pelo Chrome real. Natura, Sephora, Netshoes, Zattini, Magalu e Casas Bahia bloqueiam leitura automática;
+parte delas aparece pelos comparadores.
+
+Cada oferta recebe um selo: 🏷 Oficial (loja da marca) · ✓ Loja conhecida · Parceiro (vendedor terceiro) · ⚠ Desconhecida.
 **"Só lojas confiáveis"** vem ligado por padrão.
+
+**Comparar igual com igual:** o Mizan exige o tamanho e a especificação que você digitar (50ml ≠ 125ml,
+15kg ≠ 3kg, 5L ≠ 4L, 128GB ≠ 256GB). Se você não digitar e houver embalagens misturadas, ele avisa e
+mostra botões "40g · 50ml · 200ml" para refinar com um clique. Preço suspeito é medido dentro do mesmo tamanho.
 
 ## Assistente e histórico
 

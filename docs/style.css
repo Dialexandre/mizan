@@ -134,6 +134,15 @@ table.ofertas td { padding: 6px 8px; vertical-align: middle; }
 .progresso { height: 4px; background: var(--linha); border-radius: 2px; overflow: hidden; }
 .progresso i { display: block; height: 100%; background: var(--acento); transition: width .3s; }
 
+/* ---------- barra de categoria ---------- */
+.topo-resultado { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.topo-resultado .seg { margin-bottom: 0; }
+.cat-barra { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: .9rem; flex: 1; min-width: 240px; }
+.cat-mudar summary { cursor: pointer; color: var(--acento); font-size: .85rem; }
+.cat-mudar[open] { flex-basis: 100%; }
+.cat-mudar .chips { margin-top: 8px; }
+.cat-mudar .chip.on { color: var(--acento-txt); }
+
 /* ---------- ⚡ veredito rápido ---------- */
 .respostas { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: 12px 0; }
 .resposta { background: var(--card); border: 1px solid var(--linha); border-left-width: 5px; border-radius: var(--raio); padding: 14px 16px; }

@@ -5,11 +5,77 @@
 // Funcionam: Mercado Livre, Amazon, KaBuM!, Americanas.
 // Bloqueiam até o Chrome real (403): Magalu, Casas Bahia — ficam como atalho no site.
 
+// Leitor genérico (roda DENTRO da página): menor bloco que tem foto, link da própria loja e 1–4 preços.
+function cartoesGenericos() {
+  const brl = (s) => Number(s.replace(/[^\d,]/g, '').replace(',', '.')) || null;
+  const linkLoja = `a[href^="${location.origin}"], a[href^="/"]`;
+  const cand = [...document.querySelectorAll('div, li, article')].filter((el) => {
+    const t = el.innerText || '';
+    const n = (t.match(/R\$\s?[\d.]+,\d{2}/g) || []).length;
+    return n >= 1 && n <= 4 && t.length > 20 && t.length < 700 && el.querySelector('img') && el.querySelector(linkLoja);
+  });
+  const cards = cand.filter((el) => !cand.some((o) => o !== el && el.contains(o)));
+  const vistos = new Set();
+  return cards.map((el) => {
+    const a = el.querySelector(linkLoja);
+    if (!a || vistos.has(a.href)) return null;
+    const t = el.innerText.replace(/\s+/g, ' ');
+    const precos = [...t.matchAll(/R\$\s?([\d.]+,\d{2})/g)].map((m) => brl(m[1])).filter((p) => p > 0);
+    if (!precos.length) return null;
+    const pix = t.match(/R\$\s?([\d.]+,\d{2})\s*(à vista|no pix|no boleto|com desconto)/i);
+    let nome = (el.querySelector('h2, h3, [class*="name"], [class*="Name"], [class*="title"], [class*="Title"]')?.innerText || el.querySelector('img')?.alt || '')
+      .replace(/^(imagem( principal)?( \d+)?( do produto)?( de)?)\s*/i, '').replace(/\s+/g, ' ').trim();
+    if (!nome || nome.length < 8) return null;
+    vistos.add(a.href);
+    const img = el.querySelector('img');
+    return {
+      nome, preco: pix && brl(pix[1]) > 0 ? brl(pix[1]) : Math.min(...precos),
+      parcelado: t.match(/\d+x de R\$\s?[\d.]+,\d{2}[^R]{0,15}/)?.[0]?.trim() || null,
+      imagem: img?.currentSrc || img?.src || img?.dataset?.src || null, url: a.href,
+      nota: null, avaliacoes: null, vendedor: null, patrocinado: /patrocinado/i.test(t), frete: null,
+    };
+  }).filter(Boolean);
+}
+
+// ---------- leitores de plataforma (sem navegador) ----------
+const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', Accept: 'application/json' };
+
+async function lerVtex(loja, termo) {
+  const r = await fetch(loja.apiUrl(termo), { headers: UA, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`a loja respondeu ${r.status}`);
+  const lista = await r.json();
+  return (Array.isArray(lista) ? lista : []).map((p) => {
+    const item = p.items?.find((i) => i.sellers?.some((s) => s.commertialOffer?.AvailableQuantity > 0)) || p.items?.[0];
+    const seller = item?.sellers?.find((s) => s.commertialOffer?.AvailableQuantity > 0) || item?.sellers?.[0];
+    const of = seller?.commertialOffer || {};
+    if (!of.Price || !(of.AvailableQuantity > 0)) return null;
+    const parc = (of.Installments || []).filter((i) => i.InterestRate === 0).sort((a, b) => b.NumberOfInstallments - a.NumberOfInstallments)[0];
+    return {
+      nome: p.productName, preco: of.Price, precoDe: of.ListPrice > of.Price ? of.ListPrice : null,
+      parcelado: parc && parc.NumberOfInstallments > 1 ? `${parc.NumberOfInstallments}x de R$ ${parc.Value.toFixed(2).replace('.', ',')} sem juros` : null,
+      imagem: item?.images?.[0]?.imageUrl || null, url: p.link,
+      nota: null, avaliacoes: null, vendedor: seller?.sellerDefault === false ? seller.sellerName : null, marca: p.brand || null,
+      patrocinado: false, frete: null,
+    };
+  }).filter(Boolean);
+}
+
+async function lerShopify(loja, termo) {
+  const r = await fetch(loja.apiUrl(termo), { headers: UA, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`a loja respondeu ${r.status}`);
+  const j = await r.json();
+  return (j?.resources?.results?.products || []).filter((p) => p.available !== false).map((p) => ({
+    nome: p.title, preco: Number(p.price) || null, precoDe: Number(p.compare_at_price_max) > Number(p.price) ? Number(p.compare_at_price_max) : null,
+    parcelado: null, imagem: p.image || p.featured_image?.url || null, url: `https://${loja.host}${p.url}`.split('?')[0],
+    nota: null, avaliacoes: null, vendedor: null, marca: p.vendor || null, patrocinado: false, frete: null,
+  })).filter((i) => i.preco);
+}
+
 const slug = (t) => t.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '-');
 
 export const LOJAS_AO_VIVO = [
   {
-    id: 'ml',
+    id: 'ml', cat: ['geral'], curada: true,
     nome: 'Mercado Livre',
     // logado com a conta do usuário, o ML praticamente para de pedir "não sou robô"
     login: {
@@ -46,7 +112,7 @@ export const LOJAS_AO_VIVO = [
     },
   },
   {
-    id: 'amazon',
+    id: 'amazon', cat: ['geral'], curada: true,
     nome: 'Amazon.com.br',
     url: (q) => `https://www.amazon.com.br/s?k=${encodeURIComponent(q)}`,
     extrair: () => {
@@ -75,7 +141,7 @@ export const LOJAS_AO_VIVO = [
     },
   },
   {
-    id: 'kabum',
+    id: 'kabum', cat: ['eletronicos', 'eletro', 'casa'], curada: true,
     nome: 'KaBuM!',
     url: (q) => `https://www.kabum.com.br/busca/${slug(q)}`,
     esperar: 'a[href*="/produto/"]',
@@ -123,7 +189,7 @@ export const LOJAS_AO_VIVO = [
     },
   },
   {
-    id: 'americanas',
+    id: 'americanas', cat: ['geral'], curada: true,
     nome: 'Americanas',
     url: (q) => `https://www.americanas.com.br/s?q=${encodeURIComponent(q)}`,
     esperar: 'a[href$="/p"]',
@@ -158,7 +224,7 @@ export const LOJAS_AO_VIVO = [
 
   // ---------- comparadores: uma busca cobre dezenas de lojas (inclusive Magalu, Fast Shop, Casas Bahia) ----------
   {
-    id: 'google',
+    id: 'google', cat: ['geral'],
     nome: 'Google Shopping',
     comparador: true,
     pausaMs: 2500, // os cartões aparecem depois do carregamento
@@ -206,7 +272,7 @@ export const LOJAS_AO_VIVO = [
     },
   },
   {
-    id: 'zoom',
+    id: 'zoom', cat: ['geral'],
     nome: 'Zoom',
     comparador: true,
     url: (q) => `https://www.zoom.com.br/search?q=${encodeURIComponent(q)}`,
@@ -229,54 +295,112 @@ export const LOJAS_AO_VIVO = [
     },
   },
 
-  // ---------- lojas diretas confiáveis ----------
+  // ---------- lojas diretas lidas pelo Chrome (protegidas contra leitura simples) ----------
   ...[
-    { id: 'carrefour', nome: 'Carrefour', pausaMs: 1500, url: (q) => `https://www.carrefour.com.br/busca/${encodeURIComponent(q)}` },
-    { id: 'pichau', nome: 'Pichau', pausaMs: 2500, url: (q) => `https://www.pichau.com.br/search?q=${encodeURIComponent(q)}` },
-    { id: 'terabyte', nome: 'Terabyte', url: (q) => `https://www.terabyteshop.com.br/busca?str=${encodeURIComponent(q)}`, esperarMs: 3000 },
-  ].map((l) => ({
-    ...l,
-    // cartões genéricos: menor bloco com foto, link e 1–3 preços
-    extrair: () => {
-      const brl = (s) => Number(s.replace(/[^\d,]/g, '').replace(',', '.')) || null;
-      const cand = [...document.querySelectorAll('div, li, article')].filter((el) => {
-        const t = el.innerText || '';
-        const n = (t.match(/R\$\s?[\d.]+,\d{2}/g) || []).length;
-        return n >= 1 && n <= 4 && t.length > 20 && t.length < 600 && el.querySelector('img') && el.querySelector(`a[href^="${location.origin}"], a[href^="/"]`);
-      });
-      const cards = cand.filter((el) => !cand.some((o) => o !== el && el.contains(o)));
-      const vistos = new Set();
-      return cards.map((el) => {
-        const a = el.querySelector(`a[href^="${location.origin}"], a[href^="/"]`);
-        if (!a || vistos.has(a.href)) return null;
-        const t = el.innerText.replace(/\s+/g, ' ');
-        const precos = [...t.matchAll(/R\$\s?([\d.]+,\d{2})/g)].map((m) => brl(m[1]));
-        const pix = t.match(/R\$\s?([\d.]+,\d{2})\s*(à vista|no pix|no boleto)/i);
-        const nome = (el.querySelector('h2, h3, [class*="name"], [class*="Name"], [class*="title"], [class*="Title"]')?.innerText || el.querySelector('img')?.alt || '').trim();
-        if (!nome || nome.length < 8) return null;
-        vistos.add(a.href);
-        return {
-          nome, preco: pix ? brl(pix[1]) : Math.min(...precos),
-          parcelado: t.match(/\d+x de R\$\s?[\d.]+,\d{2}[^R]{0,15}/)?.[0]?.trim() || null,
-          imagem: el.querySelector('img')?.src || null, url: a.href,
-          nota: null, avaliacoes: null, vendedor: null, patrocinado: /patrocinado/i.test(t), frete: null,
-        };
-      }).filter(Boolean);
-    },
+    // geral / eletrônicos
+    { id: 'carrefour', nome: 'Carrefour', cat: ['geral'], pausaMs: 1500, url: (q) => `https://www.carrefour.com.br/busca/${encodeURIComponent(q)}` },
+    { id: 'pichau', nome: 'Pichau', cat: ['eletronicos'], pausaMs: 2500, url: (q) => `https://www.pichau.com.br/search?q=${encodeURIComponent(q)}` },
+    { id: 'terabyte', nome: 'Terabyte', cat: ['eletronicos'], url: (q) => `https://www.terabyteshop.com.br/busca?str=${encodeURIComponent(q)}`, esperarMs: 3000 },
+    { id: 'kalunga', nome: 'Kalunga', cat: ['eletronicos', 'escritorio'], pausaMs: 1500, url: (q) => `https://www.kalunga.com.br/busca/1?q=${encodeURIComponent(q)}` },
+    // beleza e farmácia
+    { id: 'boticario', nome: 'O Boticário', cat: ['beleza'], oficial: true, pausaMs: 2500, url: (q) => `https://www.boticario.com.br/busca?q=${encodeURIComponent(q)}` },
+    { id: 'belezanaweb', nome: 'Beleza na Web', cat: ['beleza'], pausaMs: 2000, url: (q) => `https://www.belezanaweb.com.br/busca?q=${encodeURIComponent(q)}` },
+    { id: 'drogasil', nome: 'Drogasil', cat: ['saude', 'beleza'], pausaMs: 4000, url: (q) => `https://www.drogasil.com.br/search?w=${encodeURIComponent(q)}` },
+    { id: 'drogaraia', nome: 'Droga Raia', cat: ['saude', 'beleza'], pausaMs: 4000, url: (q) => `https://www.drogaraia.com.br/search?w=${encodeURIComponent(q)}` },
+    { id: 'panvel', nome: 'Panvel', cat: ['saude', 'beleza'], pausaMs: 2000, url: (q) => `https://www.panvel.com/panvel/buscarProduto.do?termoPesquisa=${encodeURIComponent(q)}` },
+    // casa, móveis, construção
+    { id: 'leroy', nome: 'Leroy Merlin', cat: ['casa', 'ferramentas'], pausaMs: 2000, url: (q) => `https://www.leroymerlin.com.br/search?term=${encodeURIComponent(q)}` },
+    { id: 'madeira', nome: 'MadeiraMadeira', cat: ['casa', 'moveis'], pausaMs: 2000, url: (q) => `https://www.madeiramadeira.com.br/busca?q=${encodeURIComponent(q)}` },
+    { id: 'mobly', nome: 'Mobly', cat: ['moveis'], pausaMs: 2000, url: (q) => `https://www.mobly.com.br/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+    { id: 'havan', nome: 'Havan', cat: ['casa', 'eletro'], pausaMs: 2000, url: (q) => `https://www.havan.com.br/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+    // moda e esporte
+    { id: 'nike', nome: 'Nike', cat: ['moda', 'esporte'], oficial: true, pausaMs: 2500, url: (q) => `https://www.nike.com.br/nav?busca=${encodeURIComponent(q)}` },
+    { id: 'centauro', nome: 'Centauro', cat: ['esporte', 'moda'], pausaMs: 2500, url: (q) => `https://www.centauro.com.br/busca/${slug(q)}` },
+    { id: 'decathlon', nome: 'Decathlon', cat: ['esporte'], pausaMs: 2500, url: (q) => `https://www.decathlon.com.br/pesquisa/?q=${encodeURIComponent(q)}` },
+    // pet
+    { id: 'petz', nome: 'Petz', cat: ['pet'], pausaMs: 2000, url: (q) => `https://www.petz.com.br/busca?q=${encodeURIComponent(q)}` },
+    { id: 'petlove', nome: 'Petlove', cat: ['pet'], pausaMs: 2000, url: (q) => `https://www.petlove.com.br/busca?q=${encodeURIComponent(q)}` },
+  ].map((l) => ({ ...l, curada: true, extrair: cartoesGenericos })),
+
+  // ---------- lojas VTEX: busca pública oficial, sem abrir navegador (rápido) ----------
+  ...[
+    // beleza
+    ['epoca', 'Época Cosméticos', 'www.epocacosmeticos.com.br', ['beleza']],
+    ['oceane', 'Océane', 'www.oceane.com.br', ['beleza'], true],
+    ['creamy', 'Creamy', 'www.creamy.com.br', ['beleza'], true],
+    // farmácia
+    ['drogariasp', 'Drogaria São Paulo', 'www.drogariasaopaulo.com.br', ['saude', 'beleza']],
+    ['paguemenos', 'Pague Menos', 'www.paguemenos.com.br', ['saude', 'beleza']],
+    ['pacheco', 'Drogarias Pacheco', 'www.drogariaspacheco.com.br', ['saude', 'beleza']],
+    ['venancio', 'Drogaria Venancio', 'www.drogariavenancio.com.br', ['saude', 'beleza']],
+    ['farmaciasapp', 'Farmácias App', 'www.farmaciasapp.com.br', ['saude']],
+    // casa e eletro (várias são lojas oficiais das marcas)
+    ['brastemp', 'Brastemp', 'www.brastemp.com.br', ['casa', 'eletro'], true],
+    ['consul', 'Consul', 'www.consul.com.br', ['casa', 'eletro'], true],
+    ['polishop', 'Polishop', 'www.polishop.com.br', ['casa', 'eletro']],
+    ['oster', 'Oster', 'www.oster.com.br', ['casa', 'eletro'], true],
+    ['arno', 'Arno', 'www.arno.com.br', ['casa', 'eletro'], true],
+    ['britania', 'Britânia', 'www.britania.com.br', ['casa', 'eletro', 'eletronicos'], true],
+    ['webcontinental', 'WebContinental', 'www.webcontinental.com.br', ['casa', 'eletro', 'eletronicos']],
+    // eletrônicos
+    ['philco', 'Philco', 'www.philco.com.br', ['eletronicos', 'eletro'], true],
+    ['motorola', 'Motorola', 'www.motorola.com.br', ['eletronicos'], true],
+    ['ibyte', 'iByte', 'www.ibyte.com.br', ['eletronicos']],
+    // moda e esporte
+    ['cea', 'C&A', 'www.cea.com.br', ['moda']],
+    ['hering', 'Hering', 'www.hering.com.br', ['moda'], true],
+    ['olympikus', 'Olympikus', 'www.olympikus.com.br', ['esporte', 'moda'], true],
+    ['mizuno', 'Mizuno', 'www.mizuno.com.br', ['esporte', 'moda'], true],
+    ['asics', 'Asics', 'www.asics.com.br', ['esporte', 'moda'], true],
+    ['osklen', 'Osklen', 'www.osklen.com.br', ['moda'], true],
+    // pet, infantil, mercado
+    ['cobasi', 'Cobasi', 'www.cobasi.com.br', ['pet']],
+    ['rihappy', 'Ri Happy', 'www.rihappy.com.br', ['infantil']],
+    ['pbkids', 'PBKids', 'www.pbkids.com.br', ['infantil']],
+    ['atacadao', 'Atacadão', 'www.atacadao.com.br', ['mercado']],
+  ].map(([id, nome, host, cat, oficial]) => ({
+    id, nome, cat, oficial: !!oficial, curada: true, api: 'vtex',
+    url: (q) => `https://${host}/busca?ft=${encodeURIComponent(q)}`,
+    apiUrl: (q) => `https://${host}/api/catalog_system/pub/products/search?ft=${encodeURIComponent(q)}&_from=0&_to=14`,
+  })),
+
+  // ---------- lojas Shopify: busca pública oficial ----------
+  ...[
+    ['insider', 'Insider', 'www.insiderstore.com.br', ['moda'], true],
+    ['sallve', 'Sallve', 'www.sallve.com.br', ['beleza'], true],
+  ].map(([id, nome, host, cat, oficial]) => ({
+    id, nome, cat, oficial: !!oficial, curada: true, api: 'shopify', host,
+    url: (q) => `https://${host}/search?q=${encodeURIComponent(q)}`,
+    apiUrl: (q) => `https://${host}/search/suggest.json?q=${encodeURIComponent(q)}&resources[type]=product&resources[limit]=10`,
   })),
 ];
 
 export const LOJAS_SO_ATALHO = ['Magalu', 'Casas Bahia', 'Shopee'];
 
 // Executa a busca numa loja usando um contexto do Playwright já aberto.
-export async function buscarNaLoja(ctx, loja, termo, { limite = 12, timeout = 25000 } = {}) {
+export async function buscarNaLoja(ctx, loja, termo, { limite = 12, timeout = 40000 } = {}) {
   const t0 = Date.now();
+  if (loja.api) {
+    try {
+      const itens = (await (loja.api === 'vtex' ? lerVtex : lerShopify)(loja, termo)).filter((i) => i.nome && i.url).slice(0, limite);
+      return { loja: loja.nome, id: loja.id, ok: true, ms: Date.now() - t0, urlBusca: loja.url(termo), itens };
+    } catch (e) {
+      return { loja: loja.nome, id: loja.id, ok: false, erro: e.message.split('\n')[0], ms: Date.now() - t0, itens: [] };
+    }
+  }
   const page = await ctx.newPage();
   try {
-    let resp = await page.goto(loja.url(termo), { waitUntil: 'domcontentloaded', timeout });
+    // espera só a resposta começar; o HTML a gente espera com folga, sem derrubar a busca se demorar
+    const abrir = async () => {
+      const r = await page.goto(loja.url(termo), { waitUntil: 'commit', timeout });
+      await page.waitForLoadState('domcontentloaded', { timeout: 20000 }).catch(() => {});
+      return r;
+    };
+    let resp;
+    try { resp = await abrir(); } catch { await page.waitForTimeout(1000); resp = await abrir(); } // uma nova tentativa
     if ((resp?.status() ?? 0) === 503) { // bloqueio passageiro (comum na Amazon): tenta de novo uma vez
       await page.waitForTimeout(1500);
-      resp = await page.goto(loja.url(termo), { waitUntil: 'domcontentloaded', timeout });
+      resp = await abrir();
     }
     if (loja.esperar) await page.waitForSelector(loja.esperar, { timeout: loja.esperarMs || 12000 }).catch(() => {});
     else await page.waitForTimeout(800);
@@ -289,7 +413,7 @@ export async function buscarNaLoja(ctx, loja, termo, { limite = 12, timeout = 25
     if (status >= 400) {
       return { loja: loja.nome, id: loja.id, ok: false, erro: `a loja bloqueou o acesso (${status})`, ms: Date.now() - t0, itens: [] };
     }
-    const itens = (await page.evaluate(loja.extrair)).filter((i) => i.nome && i.url).slice(0, limite);
+    const itens = (await page.evaluate(loja.extrair)).filter((i) => i.nome && i.url && !(i.preco <= 0)).slice(0, limite);
     return { loja: loja.nome, id: loja.id, ok: true, ms: Date.now() - t0, urlBusca: loja.url(termo), itens };
   } catch (e) {
     return { loja: loja.nome, id: loja.id, ok: false, erro: e.message.split('\n')[0], ms: Date.now() - t0, itens: [] };
