@@ -13,7 +13,8 @@ Central pessoal de pesquisa de compras com foco no Brasil, em duas camadas:
 
 ## Ligar (no seu PC)
 
-**Dois cliques em `iniciar-mizan.cmd`**, ou `npm start`. Abre http://localhost:5180.
+**Ícone ⚖️ Mizan na Área de Trabalho e no menu Iniciar**: abre em janela própria e liga o servidor se precisar.
+Para recriar ou remover: `scriptsiar-atalhos.ps1` (ou `-Remover`). Alternativas: `iniciar-mizan.cmd` ou `npm start` (http://localhost:5180).
 
 A busca ao vivo roda no seu computador porque as lojas bloqueiam buscas feitas direto de sites.
 O site público **https://dialexandre.github.io/mizan/** também usa a busca ao vivo quando é aberto
