@@ -132,8 +132,9 @@
   function statusLojas(parte) {
     return `<div class="chips">${Object.entries(parte.lojas).map(([nome, r]) => {
       if (r.carregando) return `<span class="chip">⏳ ${esc(nome)}</span>`;
-      if (r.ok) return `<span class="chip ${r.itens.length ? 'ok' : ''}" title="${r.ms ? (r.ms / 1000).toFixed(1) + ' s' : ''}${r.doCache ? ' · do cache' : ''}">${r.itens.length ? '✓' : '∅'} ${esc(nome)} ${r.itens.length ? '· ' + r.itens.length : '· sem resultados'}</span>`;
-      if (r.verificar) return `<button class="chip aviso" data-verificar="${esc(r.id)}" data-q="${esc(parte.termo)}" title="${esc(r.erro)}">🤖 ${esc(nome)}: confirmar que não é robô</button>`;
+      const conta = estado.lojasStatus?.contas?.[r.id];
+      if (r.ok) return `<span class="chip ${r.itens.length ? 'ok' : ''}" title="${r.ms ? (r.ms / 1000).toFixed(1) + ' s' : ''}${r.doCache ? ' · do cache' : ''}${conta ? ' · logado na sua conta' : ''}">${r.itens.length ? '✓' : '∅'} ${esc(nome)}${conta ? ' 👤' : ''} ${r.itens.length ? '· ' + r.itens.length : '· sem resultados'}</span>`;
+      if (r.verificar) return `${conta === false ? `<button class="chip aviso" data-entrar="${esc(r.id)}" title="Entre uma vez na sua conta dentro do Chrome do Mizan — o login fica guardado e o bloqueio some">👤 ${esc(nome)}: entrar com minha conta</button>` : ''}<button class="chip aviso" data-verificar="${esc(r.id)}" data-q="${esc(parte.termo)}" title="${esc(r.erro)}">🤖 ${esc(nome)}: confirmar que não é robô</button>`;
       return `<span class="chip aviso" title="${esc(r.erro)}">⚠ ${esc(nome)}: ${esc(r.erro)}</span>`;
     }).join('')}${(estado.lojasStatus?.soAtalho || []).map((n) => `<span class="chip aviso" title="bloqueia busca automática — use o atalho abaixo">${esc(n)}: só atalho</span>`).join('')}</div>`;
   }
@@ -282,6 +283,11 @@
     container.querySelector('#soCorr')?.addEventListener('change', (e) => { estado.soCorresponde = e.target.checked; desenhar(); });
     container.querySelectorAll('[data-escolher]').forEach((b) => b.addEventListener('click', () => {
       estado.partes[Number(b.dataset.escolher)].escolhido = b.dataset.url; desenhar(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    }));
+    container.querySelectorAll('[data-entrar]').forEach((b) => b.addEventListener('click', async () => {
+      b.textContent = '🪟 Entre na sua conta na janela do Chrome que abriu no PC (até 5 min)…'; b.disabled = true;
+      const r = await fetch(`${API}/api/entrar?loja=${b.dataset.entrar}`).then((x) => x.json()).catch(() => ({ ok: false }));
+      if (r.ok) iniciar(estado.container, estado.entrada); else { b.textContent = '⚠ login não concluído — tentar de novo'; b.disabled = false; }
     }));
     container.querySelectorAll('[data-verificar]').forEach((b) => b.addEventListener('click', async () => {
       b.textContent = '🪟 Resolva na janela do Chrome que abriu…'; b.disabled = true;

@@ -45,8 +45,11 @@ Dicas: marca + modelo dá o melhor resultado. "Só o que bate com a busca" escon
 modelos parecidos. Anúncios **patrocinados** vêm marcados. Preço muito abaixo da média gera alerta,
 pois pode ser golpe, produto usado ou falsificação.
 
-**Mercado Livre pedindo "não sou robô"?** Clique no botão que aparece. A janela do Chrome do Mizan
-vem para a frente, você resolve uma vez e a liberação fica guardada.
+**Mercado Livre bloqueando?** Entre **uma vez** na sua conta dentro do Chrome do Mizan: dois cliques em
+`entrar-mercadolivre.cmd`, ou o botão "👤 entrar com minha conta" que aparece na busca. O login fica
+guardado no perfil do Mizan (`.cache/chrome-perfil`, que nunca vai para o GitHub), e as buscas passam a
+sair como você logado (o chip mostra 👤). Se ainda pedir "não sou robô", use o outro botão: a janela
+vem para a frente e você resolve.
 **Magalu e Casas Bahia** bloqueiam qualquer busca automática, por isso aparecem só como atalho.
 
 ## Pesquisa profunda (Claude Code nesta pasta)
@@ -75,6 +78,7 @@ npm install
 ```
 iniciar-mizan.cmd           liga tudo com dois cliques (ou só abre, se já estiver ligado)
 desligar-mizan.cmd          desliga o servidor e o Chrome dele
+entrar-mercadolivre.cmd     entra na sua conta do ML no Chrome do Mizan (uma vez)
 scripts/autoiniciar.ps1     liga o Mizan sozinho ao entrar no Windows (-Remover desfaz)
 scripts/servidor.mjs        servidor local: interface + busca ao vivo (/api/buscar, /api/verificar)
 scripts/lojas-ao-vivo.mjs   como ler cada loja (Mercado Livre, Amazon, KaBuM!, Americanas)

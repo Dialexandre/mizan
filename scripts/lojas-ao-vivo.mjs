@@ -11,6 +11,12 @@ export const LOJAS_AO_VIVO = [
   {
     id: 'ml',
     nome: 'Mercado Livre',
+    // logado com a conta do usuário, o ML praticamente para de pedir "não sou robô"
+    login: {
+      url: 'https://www.mercadolivre.com.br/jms/mlb/lgz/login?go=https%3A%2F%2Fwww.mercadolivre.com.br%2F',
+      dominio: 'mercadolivre.com.br',
+      cookies: ['orguseridp', 'orgnickp'],
+    },
     url: (q) => `https://lista.mercadolivre.com.br/${slug(q)}`,
     extrair: () => {
       const num = (el) => (el ? Number(el.textContent.replace(/\D/g, '')) : 0);

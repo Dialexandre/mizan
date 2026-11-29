@@ -44,6 +44,20 @@ function chrome() {
   return ctxPromessa;
 }
 
+// traz a janela do Chrome do Mizan para a tela (login / "não sou robô") e devolve como escondê-la de novo
+async function mostrarJanela(ctx, page) {
+  const cdp = await ctx.newCDPSession(page);
+  const { windowId } = await cdp.send('Browser.getWindowForTarget');
+  await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 80, top: 60, width: 1100, height: 820, windowState: 'normal' } });
+  return { esconder: () => cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: -3000, top: 0 } }) };
+}
+
+async function logado(ctx, loja) {
+  if (!loja.login) return null;
+  const cs = await ctx.cookies(`https://www.${loja.login.dominio}/`);
+  return cs.some((c) => loja.login.cookies.includes(c.name) && c.value);
+}
+
 const cache = new Map(); // `${loja}|${termo}` → { quando, resultado }
 
 async function buscar(loja, termo) {
@@ -71,7 +85,39 @@ createServer(async (req, res) => {
 
   if (u.pathname === '/api/status') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
-    res.end(JSON.stringify({ ok: true, lojas: LOJAS_AO_VIVO.map((l) => l.nome), soAtalho: LOJAS_SO_ATALHO }));
+    const contas = {};
+    try {
+      const ctx = await chrome();
+      for (const l of LOJAS_AO_VIVO.filter((x) => x.login)) contas[l.id] = await logado(ctx, l);
+    } catch { /* Chrome ainda abrindo */ }
+    res.end(JSON.stringify({ ok: true, lojas: LOJAS_AO_VIVO.map((l) => l.nome), soAtalho: LOJAS_SO_ATALHO, contas }));
+    return;
+  }
+
+  // Entrar na SUA conta da loja dentro do Chrome do Mizan (uma vez; o login fica guardado no perfil).
+  if (u.pathname === '/api/entrar') {
+    const loja = LOJAS_AO_VIVO.find((l) => l.id === u.searchParams.get('loja') && l.login);
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
+    if (!loja) { res.end(JSON.stringify({ ok: false, erro: 'loja sem login' })); return; }
+    let page, janela;
+    try {
+      const ctx = await chrome();
+      if (await logado(ctx, loja)) { res.end(JSON.stringify({ ok: true, jaEstava: true })); return; }
+      page = await ctx.newPage();
+      janela = await mostrarJanela(ctx, page);
+      await page.goto(loja.login.url, { waitUntil: 'domcontentloaded' });
+      await page.bringToFront();
+      const limite = Date.now() + 5 * 60 * 1000;
+      while (Date.now() < limite && !(await logado(ctx, loja)) && !page.isClosed()) await page.waitForTimeout(1500);
+      const ok = await logado(ctx, loja);
+      for (const k of cache.keys()) if (k.startsWith(loja.id + '|')) cache.delete(k);
+      res.end(JSON.stringify({ ok, erro: ok ? null : 'login não concluído (5 min)' }));
+    } catch (e) {
+      res.end(JSON.stringify({ ok: false, erro: e.message.split('\n')[0] }));
+    } finally {
+      await janela?.esconder().catch(() => {});
+      await page?.close().catch(() => {});
+    }
     return;
   }
 
@@ -81,25 +127,23 @@ createServer(async (req, res) => {
     const termo = (u.searchParams.get('q') || 'fone bluetooth').slice(0, 120);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
     if (!loja) { res.end(JSON.stringify({ ok: false, erro: 'loja desconhecida' })); return; }
-    let page;
+    let page, janela;
     try {
       const ctx = await chrome();
       page = await ctx.newPage();
-      const cdp = await ctx.newCDPSession(page);
-      const { windowId } = await cdp.send('Browser.getWindowForTarget');
-      await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 80, top: 60, width: 1100, height: 820, windowState: 'normal' } });
+      janela = await mostrarJanela(ctx, page);
       await page.goto(loja.url(termo), { waitUntil: 'domcontentloaded' });
       await page.bringToFront();
       const limite = Date.now() + 3 * 60 * 1000;
       while (Date.now() < limite && /account-verification|captcha|validateCaptcha/i.test(page.url())) await page.waitForTimeout(1000);
       const ok = !/account-verification|captcha|validateCaptcha/i.test(page.url());
       await page.waitForTimeout(1500);
-      await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: -3000, top: 0 } });
       for (const k of cache.keys()) if (k.startsWith(loja.id + '|')) cache.delete(k);
       res.end(JSON.stringify({ ok, erro: ok ? null : 'tempo esgotado (3 min)' }));
     } catch (e) {
       res.end(JSON.stringify({ ok: false, erro: e.message.split('\n')[0] }));
     } finally {
+      await janela?.esconder().catch(() => {});
       await page?.close().catch(() => {});
     }
     return;
