@@ -7,6 +7,8 @@ Central pessoal de pesquisa de compras, com foco no Brasil: pergunte por qualque
 **veredito, preços por loja (com data), ranking ajustável, comparativo técnico, opiniões de compradores,
 imagens, alertas e checklist** antes de comprar.
 
+**🌐 Abrir: https://dialexandre.github.io/mizan/**
+
 ## Como usar
 
 **Pesquisar algo novo** — abra o Claude Code nesta pasta e digite:

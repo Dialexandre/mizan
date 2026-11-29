@@ -79,4 +79,4 @@ WebFetch continua útil para reviews e sites de fabricante.
 
 ## 9. Responder no chat
 Curto: o veredito, uma tabela com produto × menor preço × loja × nota final, os 2–3 alertas mais
-importantes, e o link `docs/index.html#/p/<id>` (e o link do GitHub Pages, se estiver ativo).
+importantes, e o link `https://dialexandre.github.io/mizan/#/p/<id>` (o site atualiza ~1 min após o push).
