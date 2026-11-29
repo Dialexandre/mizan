@@ -179,6 +179,21 @@ table.ofertas td { padding: 6px 8px; vertical-align: middle; }
 .esq-img, .esq-linhas i { background: linear-gradient(90deg, var(--linha) 25%, var(--bg) 50%, var(--linha) 75%); background-size: 200% 100%; animation: brilho 1.2s ease-in-out infinite; }
 @keyframes brilho { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
+/* ---------- idioma ---------- */
+.idioma { display: inline-flex; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; }
+.idioma button { background: transparent; color: var(--sub); border-radius: 0; padding: 7px 9px; font-size: .78rem; font-weight: 700; }
+.idioma button.on { background: var(--acento); color: var(--acento-txt); }
+
+/* ---------- comparar com outras marcas ---------- */
+.cmp-grade { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin: 12px 0; }
+.cmp { display: flex; flex-direction: column; gap: 4px; padding: 12px; }
+.cmp-sua { border-color: var(--acento); border-width: 2px; }
+.cmp-img { width: 100%; height: 150px; object-fit: contain; background: #fff; border-radius: 10px; margin-bottom: 6px; display: grid; place-items: center; font-size: 2rem; }
+.cmp-marca { font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: .8rem; color: var(--acento); }
+.cmp-nome { font-size: .88rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.4em; }
+.cmp-preco { font-size: 1.35rem; font-weight: 800; }
+.cmp-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
+
 /* ---------- desempenho ---------- */
 .tipo { font-size: .72rem; border-radius: 6px; padding: 1px 6px; border: 1px solid var(--linha); color: var(--sub); white-space: nowrap; }
 

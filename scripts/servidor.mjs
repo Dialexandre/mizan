@@ -8,8 +8,9 @@ import { join, extname, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { LOJAS_AO_VIVO, LOJAS_SO_ATALHO, buscarNaLoja, buscarHtml } from './lojas-ao-vivo.mjs';
-import { CATEGORIAS, lojasPara } from './categorias.mjs';
-import { vigia, rodada, marcarLidos } from './vigia.mjs';
+import { CATEGORIAS, lojasPara, detectarCategorias } from './categorias.mjs';
+import { vigia, rodada, marcarLidos, melhorOferta, IA } from './vigia.mjs';
+import { nicho, marcaDe } from './similares.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = join(RAIZ, 'docs');
@@ -153,6 +154,62 @@ async function rodadaVigia() {
   try { return await rodada(await lerHistorico(), lojasRapidasPara, buscarRapido); } finally { vigiando = false; }
 }
 setTimeout(() => { rodadaVigia().catch(() => {}); setInterval(() => rodadaVigia().catch(() => {}), 3 * 3600 * 1000); }, 2 * 60 * 1000);
+
+// ---------- comparar com outras marcas ----------
+async function buscarTudo(termo, prazo = 9000) {
+  const lojas = [...new Set([...lojasPara(termo).lojas, ...LOJAS_AO_VIVO.filter((l) => l.api)])].filter((l) => l.api || !pausada(l.id));
+  const res = await Promise.all(lojas.map((l) => Promise.race([buscar(l, termo).catch(() => null), new Promise((ok) => setTimeout(() => ok(null), prazo))])));
+  return res.filter((r) => r?.ok);
+}
+
+async function similares(q) {
+  const hist = await lerHistorico();
+  const h = hist.find((x) => x.termo.toLowerCase() === q.toLowerCase());
+  let ref = h?.resumo?.menor ? h.resumo : null;
+  // referência antiga que não bate mais com a busca (ex.: era um acessório) → busca de novo
+  if (ref && IA.relevancia(ref.nome || '', q) < 0.75) ref = null;
+  if (!ref) { // ainda não buscado: busca agora para ter a referência
+    const m = melhorOferta(await buscarTudo(q), q).melhor;
+    ref = m && { menor: m.preco, nome: m.nome, loja: m.loja, url: m.url, imagem: m.imagem };
+  }
+  if (!ref) return { erro: 'Não achei esse produto em loja confiável para usar de referência.' };
+  const marcaOrig = marcaDe(q) || marcaDe(ref.nome); // a marca que VOCÊ digitou vale mais que a do anúncio
+  const nq = nicho(q, ref.nome);
+  const catsNicho = new Set([...detectarCategorias(nq), ...detectarCategorias(q)]);
+  const IRMAS = { beleza: ['saude'], saude: ['beleza'], eletro: ['casa', 'eletronicos'], casa: ['eletro', 'moveis'], esporte: ['moda'], moda: ['esporte'], eletronicos: ['eletro', 'escritorio'], infantil: [], pet: [] };
+  const catsPermitidas = new Set([...catsNicho, ...[...catsNicho].flatMap((c) => IRMAS[c] || [])]);
+  if (!nq) return { erro: 'Não consegui identificar o tipo de produto. Tente buscar pelo nome do tipo (ex.: "fone bluetooth").', original: ref };
+  const res = await buscarTudo(nq);
+  const ok = res.flatMap((r) => r.itens.map((it) => IA.prepararItem(it, r, nq))).filter((i) => i.rel >= 0.75 && i.conf.ok && i.preco);
+  const suspeito = IA.detectorSuspeito(ok);
+  const lo = ref.menor * 0.55, hi = ref.menor * 1.7; // mesma faixa de preço
+  const porMarca = new Map();
+  for (const i of ok) {
+    if (suspeito(i) || i.preco < lo || i.preco > hi) continue;
+    // mesma categoria: "pijama peluciado" (moda) não é alternativa a uma pelúcia (infantil)
+    // ("casaco de pelúcia" é infantil+moda: a categoria estranha "moda" já tira da lista)
+    const catsItem = detectarCategorias(i.nome);
+    if (catsNicho.size && catsItem.some((c) => !catsPermitidas.has(c))) continue;
+    const marca = marcaDe(i.nome, i.marca);
+    if (!marca || (marcaOrig && (marca === marcaOrig || marca.includes(marcaOrig) || marcaOrig.includes(marca)))) continue;
+    // nota de escolha: avaliação × confiança no nº de avaliações, perto do preço de referência
+    const score = (i.nota ? i.nota / 5 : 0.7) * Math.log10(10 + (i.avaliacoes || 0)) - Math.abs(Math.log(i.preco / ref.menor)) * 0.4;
+    const g = porMarca.get(marca) || { marca, ofertas: 0, menor: Infinity };
+    g.ofertas++; g.menor = Math.min(g.menor, i.preco);
+    if (!g.melhor || score > g.score) { g.melhor = i; g.score = score; }
+    porMarca.set(marca, g);
+  }
+  const alternativas = [...porMarca.values()].sort((a, b) => b.score - a.score).slice(0, 4).map((g) => ({
+    marca: g.marca, nome: g.melhor.nome, preco: g.melhor.preco, loja: g.melhor.loja, url: g.melhor.url, imagem: g.melhor.imagem,
+    nota: g.melhor.nota, avaliacoes: g.melhor.avaliacoes, selo: g.melhor.conf.rotulo, ofertasDaMarca: g.ofertas, menorDaMarca: g.menor,
+    atributos: IA.atributos(g.melhor.nome),
+  }));
+  return {
+    termo: q, nicho: nq, faixa: [lo, hi], marcasEncontradas: porMarca.size,
+    original: { marca: marcaOrig, nome: ref.nome, preco: ref.menor, loja: ref.loja, url: ref.url, imagem: ref.imagem, atributos: IA.atributos(ref.nome) },
+    alternativas,
+  };
+}
 
 // ---------- corretor de digitação ----------
 const semAcento = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -325,6 +382,14 @@ createServer(async (req, res) => {
       }
     }
     res.end(JSON.stringify(lista.slice(0, 10)));
+    return;
+  }
+
+  // Comparar com outras marcas do mesmo nicho (a partir de uma busca já feita)
+  if (u.pathname === '/api/similares') {
+    const q = (u.searchParams.get('q') || '').trim().slice(0, 120);
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
+    try { res.end(JSON.stringify(q ? await similares(q) : { erro: 'termo vazio' })); } catch (e) { res.end(JSON.stringify({ erro: e.message })); }
     return;
   }
 

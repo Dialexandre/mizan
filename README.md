@@ -92,6 +92,29 @@ mostra botões "40g · 50ml · 200ml" para refinar com um clique. Preço suspeit
   ("casa" = buscas feitas no Mizan pelo PC e pelos celulares da sua rede Tailscale. O Mizan **não** monitora a internet da casa).
 - No celular, a barra vira uma gaveta aberta pelo 🔔, que mostra a contagem de alertas novos.
 
+## 🔀 Comparar com outras marcas
+
+Em qualquer busca já feita (botão **🔀 Outras marcas** no histórico, ou **Comparar com outras marcas** no resultado):
+
+1. Descobre o **nicho** do produto ("fone jbl tune 520bt" → *fone bluetooth*, "squishmallow" → *pelúcia*,
+   "t rex 3 pro" → *smartwatch*, "iphone 16" → *celular*).
+2. Busca **outras marcas** nesse nicho, na **mesma faixa de preço** (−45% a +70%), só em lojas confiáveis,
+   da **mesma categoria** ("casaco de pelúcia" não conta como pelúcia) e **sem acessórios** (capa, película, cabo…).
+3. Escolhe a melhor oferta de cada marca (nota × número de avaliações, perto do seu preço).
+4. Mostra o comparativo: 💰 mais barato · ⭐ mais bem avaliado · 🧰 mais recursos, cartões lado a lado com diferença de
+   preço, gráfico e **tabela de diferenças técnicas** (ANC, Bluetooth, bateria, tipo, capacidade, potência, voltagem,
+   armazenamento, RAM, tela, processador, FPS, tamanho…) **lidas dos próprios anúncios**. "—" = o anúncio não informa.
+5. **⚖️ Comparar ao vivo** roda todos lado a lado em todas as lojas.
+
+Exemplo real: air fryer Mondial 5 L (R$ 251,75) → **Philco 4 L R$ 197,09, ★4,8 com 898 avaliações**, Oster 6 L,
+Philips Walita 6,2 L, Elgin 12 L, cada um com capacidade e voltagem na tabela.
+
+## 🌐 Português · English · Español
+
+Seletor **PT · EN · ES** no topo: a interface inteira muda de idioma (nomes de produtos e marcas ficam como estão).
+Em EN/ES dá para **buscar no seu idioma**: "freidora de aire philco" → *air fryer philco*, "audifonos inalambricos sony"
+→ *fone de ouvido sem fio sony*, "running shoes nike" → *tenis de corrida nike*. O Mizan mostra como buscou.
+
 ## Corretor
 
 Errou o nome? "squishmallow aquisolote" → **"você quis dizer: squishmallow axolote"**. Funciona ao digitar e quando

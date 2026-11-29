@@ -21,6 +21,7 @@ try { estado = { ...estado, ...JSON.parse(readFileSync(ARQ, 'utf8')) }; } catch 
 const salvar = async () => { try { await mkdir(dirname(ARQ), { recursive: true }); await writeFile(ARQ, JSON.stringify(estado, null, 1)); } catch {} };
 
 export const vigia = () => estado;
+export { IA };
 
 // melhor oferta confiável para o termo, a partir dos resultados crus das lojas
 export function melhorOferta(resultados, termo) {

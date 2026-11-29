@@ -34,6 +34,13 @@
   const ehEspec = (t) => /^\d+(p\d+)?(l|ml|g|pol|gb|tb|w|v|kg|mah|btu)$/.test(t);
   const ehModelo = (t) => /\d/.test(t) && /[a-z]/.test(t) && !UNIDADE.test(t) && !ehEspec(t) && t.length >= 3;
 
+  // acessório: começa com capa/case/película/cabo… ou é "compatível com"/"para <modelo>"
+  const ACESSORIO_INICIO = /^(?:[a-z0-9·.\- ]{0,12}\s)?(capa|capinha|case|estojo|bolsa para|pelicula|protetor de tela|suporte|cabo|carregador para|adaptador|almofadas?|espumas?|ear ?pads?|borrachas?|ponteiras?|refil|pecas?|reposicao|controle remoto para|skin|adesivo|alca|pulseira para|kit de limpeza|limpador)\b/;
+  function ehAcessorio(nome) {
+    const n = norm(nome).replace(/[^a-z0-9·.\- ]/g, ' ').replace(/\s+/g, ' ').trim();
+    return ACESSORIO_INICIO.test(n) || /\b(compativel com|compativel)\b/.test(n) || /\b(capa|case|pelicula|almofada|espuma|cabo|suporte)\b.*\bpara\b/.test(n);
+  }
+
   // quão bem o nome do item corresponde ao que foi digitado (0–1); código de modelo faltando derruba a nota
   function relevancia(nome, termo) {
     const q = tokens(termo);
@@ -51,8 +58,11 @@
         : new RegExp(`(^|\\s)${tLimpo}`).test(n) || (tLimpo.length >= 4 && nJunto.includes(tLimpo));
       if (tem) achou += w; else if (obrigatorio) modeloFaltando = true;
     }
-    const r = achou / peso;
-    return modeloFaltando ? Math.min(r, 0.45) : r;
+    let r = achou / peso;
+    if (modeloFaltando) r = Math.min(r, 0.45);
+    // acessório (capa, película, cabo "para Tune 520BT"…) não compete com o produto, a menos que você peça acessório
+    if (ehAcessorio(nome) && !ehAcessorio(termo)) r = Math.min(r, 0.5);
+    return r;
   }
 
   // assinatura para reconhecer o MESMO produto em lojas diferentes: códigos de modelo do nome.
@@ -95,10 +105,40 @@
     });
   }
 
+  // Atributos técnicos lidos do PRÓPRIO anúncio (nada inventado): usados no comparativo entre marcas.
+  const ATRIBUTOS = [
+    ['Cancelamento de ruído', (n) => (/\banc\b|cancelamento (ativo )?de ruido|noise cancel/.test(n) ? 'sim' : null)],
+    ['Bluetooth', (n) => n.match(/bluetooth\s*(\d(?:[.,]\d)?)/)?.[1]?.replace(',', '.') || (/bluetooth/.test(n) ? 'sim' : null)],
+    ['Bateria', (n) => n.match(/(\d{1,3})\s*(?:h\b|horas)/)?.[1] && n.match(/(\d{1,3})\s*(?:h\b|horas)/)[1] + ' h'],
+    ['Tipo', (n) => (/over[- ]?ear/.test(n) ? 'over-ear' : /on[- ]?ear/.test(n) ? 'on-ear' : /in[- ]?ear|intra[- ]?auricular|earbuds?|tws/.test(n) ? 'in-ear' : null)],
+    ['Multiponto', (n) => (/multipont|conexao dupla|dual connect/.test(n) ? 'sim' : null)],
+    ['Resistência à água', (n) => n.match(/\bip[x]?\d{1,2}\b/)?.[0]?.toUpperCase() || (/prova d.?agua|resistente a agua/.test(n) ? 'sim' : null)],
+    ['Capacidade', (n) => n.match(/(\d+(?:[.,]\d+)?)\s*(?:l\b|litros?)/)?.[1] && n.match(/(\d+(?:[.,]\d+)?)\s*(?:l\b|litros?)/)[1].replace('.', ',') + ' L'],
+    ['Potência', (n) => n.match(/(?:^|[\s,(])(\d{2,5})\s*w\b/)?.[1] && n.match(/(?:^|[\s,(])(\d{2,5})\s*w\b/)[1] + ' W'],
+    ['Voltagem', (n) => (/bivolt/.test(n) ? 'bivolt' : n.match(/\b(110|127|220)\s*v\b/)?.[1] ? n.match(/\b(110|127|220)\s*v\b/)[1] + 'V' : null)],
+    ['Armazenamento', (n) => n.match(/(\d{2,4})\s*gb\b(?!\s*(?:de\s*)?ram)/)?.[1] && n.match(/(\d{2,4})\s*gb\b(?!\s*(?:de\s*)?ram)/)[1] + ' GB'],
+    ['RAM', (n) => n.match(/(\d{1,2})\s*gb\s*(?:de\s*)?ram/)?.[1] && n.match(/(\d{1,2})\s*gb\s*(?:de\s*)?ram/)[1] + ' GB'],
+    ['Tela', (n) => n.match(/(\d{1,2}(?:[.,]\d)?)\s*(?:"|polegadas|pol\b)/)?.[1] && n.match(/(\d{1,2}(?:[.,]\d)?)\s*(?:"|polegadas|pol\b)/)[1].replace('.', ',') + '"'],
+    ['FPS', (n) => n.match(/fps\s*(\d{2,3})/)?.[1] || null],
+    ['Tamanho', (n) => tamanho(n)],
+    ['Processador', (n) => n.match(/\b(i[3579][- ]?\d{0,5}[a-z]?|ryzen\s*\d|m[1-4]( pro| max)?|snapdragon\s*\d+|core ultra \d)\b/)?.[0] || null],
+    ['5G', (n) => (/\b5g\b/.test(n) ? 'sim' : null)],
+    ['Sem fio', (n) => (/sem fio|wireless/.test(n) ? 'sim' : null)],
+  ];
+  function atributos(nome) {
+    const n = norm(nome).replace(/[“”]/g, '"');
+    const out = {};
+    for (const [rot, f] of ATRIBUTOS) { const v = f(n); if (v) out[rot] = v; }
+    if (out.Capacidade) delete out.Tamanho; // mesma informação
+    if (out.Processador) out.Processador = out.Processador.replace(/^i(\d)/, 'Core i$1').replace(/^m(\d)/, 'M$1').replace(/\b\w/g, (c) => c.toUpperCase());
+    return out;
+  }
+
   // tamanho/quantidade do produto (beleza, farmácia, mercado, pet): 50ml, 40g, 15kg, 60 cápsulas…
   function tamanho(nome) {
     const m = norm(nome).match(/(\d+(?:[.,]\d+)?)\s*(ml|g|gr|kg|l|litros?|caps(?:ulas)?|comprimidos|un(?:idades)?)\b/);
     if (!m) return null;
+    if ((m[2] === 'g' || m[2] === 'gr') && parseFloat(m[1]) < 10) return null; // "5G" é rede de celular, não 5 gramas
     const u = { gr: 'g', litro: 'L', litros: 'L', l: 'L', capsulas: ' cáps', caps: ' cáps', comprimidos: ' comp', un: ' un', unidades: ' un' }[m[2]] ?? m[2];
     return m[1].replace('.', ',') + u;
   }
@@ -448,6 +488,7 @@
           <div class="escolha-preco">${brl(melhor.preco)}</div>
           <div class="pequeno">${esc(melhor.loja)} <span class="tag conf-${melhor.conf.nivel}">${melhor.conf.rotulo}</span>${voltagem(melhor.nome) ? ` <span class="tag volt">⚡ ${voltagem(melhor.nome)}</span>` : ''}${tamanho(melhor.nome) ? ` <span class="tag volt">📏 ${tamanho(melhor.nome)}</span>` : ''}${melhor.parcelado ? ` · ${esc(melhor.parcelado)}` : ''}${melhor.frete ? ` · ${esc(melhor.frete)}` : ''}</div>
           <a class="botao grande" target="_blank" rel="noopener" href="${esc(melhor.url)}">Comprar na ${esc(melhor.loja)} ↗</a>
+          <a class="botao secundario grande" href="#/similares/${encodeURIComponent(parte.termo)}" title="alternativas de outras marcas no mesmo nicho e faixa de preço">🔀 Comparar com outras marcas</a>
           ${alternativas.length ? `<div class="alternativas pequeno"><span class="sub">Outras opções:</span> ${alternativas.map((a) => `<a target="_blank" rel="noopener" href="${esc(a.url)}">${esc(a.loja)} ${brl(a.preco)}</a>`).join(' · ')}</div>` : ''}
         </div></div>` : carregando ? esqueleto(1) : ''}
       ${suspeitos ? `<div class="alerta">⚠ Descartei ${suspeitos} oferta(s) com preço bom demais para ser verdade (risco de golpe, usado ou falsificado).</div>` : ''}
@@ -651,5 +692,5 @@
     }));
   }
 
-  window.MizanAoVivo = { iniciar, relevancia, assinatura, API, servidorLigado, prepararItem, melhorDaParte, tamanho };
+  window.MizanAoVivo = { iniciar, relevancia, assinatura, API, servidorLigado, prepararItem, melhorDaParte, tamanho, atributos, detectorSuspeito, mediana };
 })();

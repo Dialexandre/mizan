@@ -20,11 +20,15 @@ function cartoesGenericos() {
     const a = el.querySelector(linkLoja);
     if (!a || vistos.has(a.href)) return null;
     const t = el.innerText.replace(/\s+/g, ' ');
-    const precos = [...t.matchAll(/R\$\s?([\d.]+,\d{2})/g)].map((m) => brl(m[1])).filter((p) => p > 0);
+    // valores de PARCELA ("5x de R$ 106,00", "ou 10x R$ 49,90") não são o preço do produto
+    const semParcelas = t.replace(/\d{1,2}\s*x\s*(de|sem juros de)?\s*R\$\s?[\d.]+,\d{2}/gi, ' ');
+    const precos = [...semParcelas.matchAll(/R\$\s?([\d.]+,\d{2})/g)].map((m) => brl(m[1])).filter((p) => p > 0);
     if (!precos.length) return null;
-    const pix = t.match(/R\$\s?([\d.]+,\d{2})\s*(à vista|no pix|no boleto|com desconto)/i);
+    const pix = semParcelas.match(/R\$\s?([\d.]+,\d{2})\s*(à vista|no pix|no boleto|com desconto)/i);
     let nome = (el.querySelector('h2, h3, [class*="name"], [class*="Name"], [class*="title"], [class*="Title"]')?.innerText || el.querySelector('img')?.alt || '')
-      .replace(/^(imagem( principal)?( \d+)?( do produto)?( de)?)\s*/i, '').replace(/\s+/g, ' ').trim();
+      .replace(/^(imagem( principal)?( \d+)?( do produto)?( de)?)\s*/i, '')
+      .replace(/^(avalia[çc][ãa]o|nota)\s*:?\s*[\d.,]+%?\s*(\(\d+\))?\s*/i, '') // "Avaliação: 96% (47)" grudado no nome
+      .replace(/\s+/g, ' ').trim();
     if (!nome || nome.length < 8) return null;
     vistos.add(a.href);
     const img = el.querySelector('img');
@@ -223,7 +227,7 @@ export const LOJAS_AO_VIVO = [
           const url = a.href.split('?')[0];
           if (vistos.has(url)) return null;
           const t = card.innerText.replace(/\s+/g, ' ');
-          const precos = [...t.matchAll(/R\$ ?([\d.]+,\d{2})/g)].map((m) => brl(m[1]));
+          const precos = [...t.replace(/\d{1,2}\s*x\s*(de)?\s*R\$\s?[\d.]+,\d{2}/gi, ' ').matchAll(/R\$ ?([\d.]+,\d{2})/g)].map((m) => brl(m[1])); // sem valores de parcela
           const nome = card.querySelector('.nameCard, h2, h3, [class*="name"]')?.innerText.trim() || card.querySelector('img')?.alt;
           if (!nome || !precos.length) return null;
           vistos.add(url);

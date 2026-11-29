@@ -118,7 +118,7 @@
           ${r?.imagem ? `<img class="thumb" src="${esc(r.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;thumb semimg&quot;>🔎</div>'">` : '<div class="thumb semimg">🔎</div>'}
           <div class="hist-info">
             <div class="hist-termo">${esc(h.termo)}</div>
-            <div class="pequeno sub">${quando(h.quando)}${h.vezes > 1 ? ` · ${h.vezes}×` : ''}${tipo[h.modo] ? ' · ' + tipo[h.modo] : ''}${h.tempo?.totalMs ? ` · ⏱ ${(h.tempo.totalMs / 1000).toFixed(1).replace('.', ',')} s` : ''}</div>
+            <div class="pequeno sub"><span>${quando(h.quando)}</span>${h.vezes > 1 ? ` · ${h.vezes}×` : ''}${tipo[h.modo] ? ' · <span>' + tipo[h.modo] + '</span>' : ''}${h.tempo?.totalMs >= 100 ? ` · ⏱ ${(h.tempo.totalMs / 1000).toFixed(1).replace('.', ',')} s` : ''}</div>
             ${r?.menor != null ? `<div class="hist-preco">${brl(r.menor)} <span class="pequeno sub">${esc(r.loja || '')}</span></div>` : '<div class="pequeno sub">sem oferta confiável</div>'}
             ${delta ? `<div class="pequeno ${delta < 0 ? 'bom' : 'ruim'}">${delta < 0 ? '▼ caiu' : '▲ subiu'} ${brl(Math.abs(delta))} desde ${new Date(h.quandoAnterior).toLocaleDateString('pt-BR')}</div>` : ''}
           </div>
@@ -126,6 +126,7 @@
         <div class="hist-acoes">
           <button class="secundario pequeno" data-fav="${esc(h.termo)}" title="favoritar">${h.favorito ? '★' : '☆'}</button>
           <a class="botao pequeno" href="#/buscar/${encodeURIComponent(h.termo)}">Buscar de novo</a>
+          ${h.modo === 'unico' && r?.menor != null ? `<a class="botao secundario pequeno" href="#/similares/${encodeURIComponent(h.termo)}" title="alternativas de outras marcas no mesmo nicho">🔀 Outras marcas</a>` : ''}
           <button class="secundario pequeno" data-del="${esc(h.termo)}" title="remover do histórico">✕</button>
         </div>
       </div>`;
@@ -187,7 +188,15 @@
       <div class="card">${partes.map((p) => `${partes.length > 1 ? `<h3>${esc(p)}</h3>` : ''}${atalhos(p)}`).join('')}</div>`;
     let visao = 'rapida';
     try { visao = localStorage.getItem('mizan:visao') || 'rapida'; } catch {}
-    window.MizanHistorico?.carregar().finally(() => window.MizanAoVivo?.iniciar(document.getElementById('aoVivo'), termo, visao));
+    // busca em inglês/espanhol → português das lojas brasileiras
+    const termoLojas = window.MizanIdioma?.traduzirBusca(termo) ?? termo;
+    if (termoLojas !== termo) {
+      const aviso = document.createElement('p');
+      aviso.className = 'sub pequeno sem-traducao';
+      aviso.textContent = `🌐 ${{ en: 'Searching Brazilian stores as', es: 'Buscando en las tiendas brasileñas como' }[window.MizanIdioma.lang] || 'Buscando como'}: “${termoLojas}”`;
+      document.getElementById('aoVivo').before(aviso);
+    }
+    window.MizanHistorico?.carregar().finally(() => window.MizanAoVivo?.iniciar(document.getElementById('aoVivo'), termoLojas, visao));
   }
 
   function telaPesquisa(id) {
@@ -363,6 +372,7 @@
     if (h.startsWith('/p/')) return telaPesquisa(h.slice(3));
     if (h.startsWith('/buscar/')) return telaBusca(h.slice(8));
     if (h === '/desempenho') return telaDesempenho();
+    if (h.startsWith('/similares/')) return window.MizanComparar?.tela(app, h.slice(11));
     document.getElementById('termo').value = '';
     telaInicio();
   }
