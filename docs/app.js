@@ -118,7 +118,7 @@
           ${r?.imagem ? `<img class="thumb" src="${esc(r.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;thumb semimg&quot;>🔎</div>'">` : '<div class="thumb semimg">🔎</div>'}
           <div class="hist-info">
             <div class="hist-termo">${esc(h.termo)}</div>
-            <div class="pequeno sub">${quando(h.quando)}${h.vezes > 1 ? ` · ${h.vezes}×` : ''}${tipo[h.modo] ? ' · ' + tipo[h.modo] : ''}</div>
+            <div class="pequeno sub">${quando(h.quando)}${h.vezes > 1 ? ` · ${h.vezes}×` : ''}${tipo[h.modo] ? ' · ' + tipo[h.modo] : ''}${h.tempo?.totalMs ? ` · ⏱ ${(h.tempo.totalMs / 1000).toFixed(1).replace('.', ',')} s` : ''}</div>
             ${r?.menor != null ? `<div class="hist-preco">${brl(r.menor)} <span class="pequeno sub">${esc(r.loja || '')}</span></div>` : '<div class="pequeno sub">sem oferta confiável</div>'}
             ${delta ? `<div class="pequeno ${delta < 0 ? 'bom' : 'ruim'}">${delta < 0 ? '▼ caiu' : '▲ subiu'} ${brl(Math.abs(delta))} desde ${new Date(h.quandoAnterior).toLocaleDateString('pt-BR')}</div>` : ''}
           </div>
@@ -130,8 +130,39 @@
         </div>
       </div>`;
     }).join('') : `<div class="card vazio sub">${filtro ? 'Nada no histórico com esse nome.' : 'Suas buscas vão aparecer aqui, com foto, menor preço e se o preço caiu ou subiu desde a última vez.'}</div>`;
-    alvo.querySelectorAll('[data-fav]').forEach((b) => b.addEventListener('click', async () => { await H.favoritar(b.dataset.fav); desenharHistorico(filtro); }));
+    alvo.querySelectorAll('[data-fav]').forEach((b) => b.addEventListener('click', async () => { await H.favoritar(b.dataset.fav); desenharHistorico(filtro); window.MizanPainel?.atualizar(); }));
     alvo.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => { await H.remover(b.dataset.del); desenharHistorico(filtro); }));
+  }
+
+  async function telaDesempenho() {
+    document.title = 'Desempenho — Mizan';
+    app.innerHTML = '<h1>⏱ Desempenho das lojas</h1><p class="sub">Carregando…</p>';
+    let lista = [];
+    try { lista = await (await fetch((window.MizanAoVivo?.API ?? '') + '/api/metricas')).json(); } catch {
+      app.innerHTML = '<h1>⏱ Desempenho das lojas</h1><div class="card">Ligue o Mizan no PC para ver as medições.</div>'; return;
+    }
+    const medidas = lista.filter((l) => l.buscas).sort((a, b) => (a.medianaMs ?? 1e9) - (b.medianaMs ?? 1e9));
+    const max = Math.max(...medidas.map((l) => l.medianaMs || 0), 1);
+    const tipo = { vtex: '⚡ busca pública', shopify: '⚡ busca pública', comparador: '🔎 comparador', chrome: '🌐 Chrome' };
+    const pct = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
+    const rapidas = medidas.filter((l) => (l.medianaMs ?? 1e9) < 2000).length;
+    app.innerHTML = `
+      <h1>⏱ Desempenho das lojas</h1>
+      <p class="sub">Tempo mediano e taxa de sucesso nas últimas 30 buscas de cada loja. O Mizan usa isso para decidir a ordem:
+        as rápidas respondem primeiro, e uma loja que falha seguidamente é pausada por 30 min.</p>
+      <div class="kpis card"><div><div class="sub pequeno">Lojas medidas</div><div class="kpi">${medidas.length}</div></div>
+        <div><div class="sub pequeno">Respondem em menos de 2 s</div><div class="kpi">${rapidas}</div></div>
+        <div><div class="sub pequeno">Pausadas agora</div><div class="kpi">${lista.filter((l) => l.pausada).length}</div></div></div>
+      <div class="tabela-wrap"><table>
+        <thead><tr><th>Loja</th><th>Leitura</th><th>Tempo mediano</th><th class="num">Sucesso</th><th class="num">Com resultado</th><th class="num">Buscas</th></tr></thead>
+        <tbody>${medidas.map((l) => `<tr>
+          <th>${esc(l.nome)}${l.pausada ? ' <span class="tag conf-desconhecida">pausada</span>' : ''}</th>
+          <td><span class="tipo">${tipo[l.tipo] || l.tipo}</span></td>
+          <td><div style="display:flex;gap:8px;align-items:center"><span class="g-trilho" style="flex:1;min-width:80px"><i class="g-barra ${(l.medianaMs ?? 1e9) < 2000 ? 'melhor' : ''}" style="width:${((l.medianaMs || 0) / max) * 100}%"></i></span>
+            <b style="min-width:52px;text-align:right">${l.medianaMs != null ? (l.medianaMs / 1000).toFixed(1).replace('.', ',') + ' s' : '—'}</b></div></td>
+          <td class="num ${l.sucesso < 0.5 ? 'ruim' : ''}">${pct(l.sucesso)}</td><td class="num">${pct(l.comResultado)}</td><td class="num">${l.buscas}</td></tr>`).join('')}</tbody>
+      </table></div>
+      ${lista.filter((l) => !l.buscas).length ? `<p class="sub pequeno">Ainda sem medição: ${lista.filter((l) => !l.buscas).map((l) => esc(l.nome)).join(', ')}.</p>` : ''}`;
   }
 
   function telaBusca(termo) {
@@ -331,6 +362,7 @@
     const h = decodeURIComponent(location.hash.slice(1) || '/');
     if (h.startsWith('/p/')) return telaPesquisa(h.slice(3));
     if (h.startsWith('/buscar/')) return telaBusca(h.slice(8));
+    if (h === '/desempenho') return telaDesempenho();
     document.getElementById('termo').value = '';
     telaInicio();
   }

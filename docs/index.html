@@ -19,13 +19,19 @@
       <input id="termo" type="search" placeholder="Busque ao vivo: jbl tune 780nc · compare: a, b, c · combine: a + b">
       <button type="submit">Buscar</button>
     </form>
+    <button id="abrirLateral" class="secundario sino" title="Para você: alertas de preço, descontos e recomendações">🔔<span id="badgeAlertas" class="badge" hidden></span></button>
   </header>
-  <main id="app"></main>
-  <footer class="rodape">Preços mudam todo dia — confira na loja antes de pagar. Dados gerados por <code>/pesquisar</code> no Claude Code.</footer>
+  <div class="layout">
+    <main id="app"></main>
+    <aside id="lateral" class="lateral" aria-label="Para você"></aside>
+  </div>
+  <div id="vela" class="vela" hidden></div>
+  <footer class="rodape">Preços mudam todo dia — confira na loja antes de pagar. · <a href="#/desempenho">⏱ Desempenho das lojas</a> · Pesquisas profundas com <code>/pesquisar</code> no Claude Code.</footer>
   <script src="lojas.js"></script>
   <script src="dados.js"></script>
   <script src="ao-vivo.js"></script>
   <script src="assistente.js"></script>
+  <script src="painel.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

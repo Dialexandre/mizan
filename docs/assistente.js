@@ -34,7 +34,7 @@
 
   async function registrar(e) {
     const ant = cacheHist.find((h) => norm(h.termo) === norm(e.termo));
-    const reg = { termo: e.termo, modo: e.modo, quando: new Date().toISOString(), vezes: (ant?.vezes || 0) + 1, resumo: e.resumo, precoAnterior: ant?.resumo?.menor ?? null, quandoAnterior: ant?.quando ?? null, favorito: ant?.favorito || false };
+    const reg = { termo: e.termo, modo: e.modo, tempo: e.tempo, quando: new Date().toISOString(), vezes: (ant?.vezes || 0) + 1, resumo: e.resumo, precoAnterior: ant?.resumo?.menor ?? null, quandoAnterior: ant?.quando ?? null, favorito: ant?.favorito || false };
     cacheHist = [reg, ...cacheHist.filter((h) => h !== ant)];
     loc.set(cacheHist);
     try { await fetch(API() + '/api/historico', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e) }); } catch {}
@@ -121,6 +121,11 @@
       try {
         const r = await fetch(API() + '/api/sugerir?q=' + encodeURIComponent(atual), { signal: AbortSignal.timeout(3000) });
         remotos = r.ok ? await r.json() : [];
+        // sem sugestão nenhuma costuma ser erro de digitação: pede o corretor
+        if (!remotos.length && atual.length >= 6) {
+          const c = await fetch(API() + '/api/corrigir?q=' + encodeURIComponent(atual), { signal: AbortSignal.timeout(4000) });
+          if (c.ok) remotos = (await c.json()).map((x) => ({ texto: x.texto, fonte: 'corretor' }));
+        }
       } catch { /* servidor desligado: fica só o histórico */ }
       if (input.value.trim() !== q) return; // usuário já digitou mais
       const ja = new Set(itens.map((i) => norm(i.texto)));

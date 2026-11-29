@@ -71,6 +71,63 @@ async function lerShopify(loja, termo) {
   })).filter((i) => i.preco);
 }
 
+// ---------- modo HTML rápido: lê os produtos embutidos no HTML (__NEXT_DATA__) sem abrir Chrome ----------
+const UA_HTML = { 'User-Agent': UA['User-Agent'], Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'pt-BR,pt;q=0.9' };
+const primeiraImagem = (o, prof = 0) => {
+  if (!o || prof > 4) return null;
+  if (typeof o === 'string') return /^https?:\/\/[^\s"]+\.(jpe?g|png|webp)(\?|$)/i.test(o) ? o : null;
+  if (typeof o !== 'object') return null;
+  for (const v of Object.values(o)) { const r = primeiraImagem(v, prof + 1); if (r) return r; }
+  return null;
+};
+const LEITORES_NEXT = {
+  kabum: (nd) => {
+    let lista = [];
+    const visita = (o, p = 0) => {
+      if (lista.length || p > 8 || !o) return;
+      if (typeof o === 'string' && o.length > 200 && o.includes('priceWithDiscount')) { try { return visita(JSON.parse(o), p + 1); } catch { return; } }
+      if (Array.isArray(o)) { if (o[0] && typeof o[0] === 'object' && 'priceWithDiscount' in o[0] && 'friendlyName' in o[0]) { lista = o; return; } o.forEach((x) => visita(x, p + 1)); return; }
+      if (typeof o === 'object') for (const k in o) visita(o[k], p + 1);
+    };
+    visita(nd?.props?.pageProps);
+    return lista.filter((x) => x.available !== false).map((x) => ({
+      nome: x.name, preco: x.priceWithDiscount || x.price || null, precoDe: x.oldPrice > (x.priceWithDiscount || x.price) ? x.oldPrice : null,
+      parcelado: x.maxInstallment || null, imagem: x.thumbnail || x.image || null,
+      url: `https://www.kabum.com.br/produto/${x.code}/${x.friendlyName}`,
+      nota: x.ratingCount ? x.rating : null, avaliacoes: x.ratingCount || null, vendedor: x.sellerName || null, patrocinado: false, frete: null,
+    }));
+  },
+  zoom: (nd) => (nd?.props?.initialReduxState?.hits?.hits || []).filter((h) => h.price).map((h) => ({
+    nome: h.name, preco: h.price, imagem: h.image || null, url: 'https://www.zoom.com.br' + h.url,
+    lojaReal: h.bestOffer?.merchantName || null, lojasComparadas: h.storeCount || null,
+    outrasLojas: [...new Set((h.merchants || []).map((m) => m.name))].slice(0, 8),
+    nota: h.rating?.value ?? null, avaliacoes: h.rating?.count ?? null, patrocinado: !!h.sponsored, frete: null,
+  })),
+  nike: (nd) => (nd?.props?.pageProps?.data?.products || []).filter((p) => p.price && p.status !== 'unavailable').map((p) => ({
+    nome: p.name, preco: p.price, precoDe: p.oldPrice > p.price ? p.oldPrice : null,
+    parcelado: p.installment?.quantity > 1 ? `${p.installment.quantity}x de R$ ${p.installment.price.toFixed(2).replace('.', ',')}` : null,
+    imagem: primeiraImagem(p.image) || primeiraImagem(p), url: 'https://www.nike.com.br' + p.url,
+    nota: null, avaliacoes: null, vendedor: null, patrocinado: false, frete: null,
+  })),
+};
+
+// tenta o HTML direto; devolve null se a loja não colaborar (aí o chamador usa o Chrome)
+export async function buscarHtml(loja, termo, limite = 12) {
+  const ler = LEITORES_NEXT[loja.id];
+  if (!ler) return null;
+  const t0 = Date.now();
+  try {
+    const r = await fetch(loja.url(termo), { headers: UA_HTML, signal: AbortSignal.timeout(6000), redirect: 'follow' });
+    if (!r.ok) return null;
+    const h = await r.text();
+    const m = h.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    if (!m) return null;
+    const itens = ler(JSON.parse(m[1])).filter((i) => i.nome && i.url && i.preco > 0).slice(0, limite);
+    if (!itens.length) return null;
+    return { loja: loja.nome, id: loja.id, ok: true, ms: Date.now() - t0, urlBusca: loja.url(termo), itens, modo: 'html' };
+  } catch { return null; }
+}
+
 const slug = (t) => t.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '-');
 
 export const LOJAS_AO_VIVO = [
@@ -402,9 +459,6 @@ export async function buscarNaLoja(ctx, loja, termo, { limite = 12, timeout = 40
       await page.waitForTimeout(1500);
       resp = await abrir();
     }
-    if (loja.esperar) await page.waitForSelector(loja.esperar, { timeout: loja.esperarMs || 12000 }).catch(() => {});
-    else await page.waitForTimeout(800);
-    if (loja.pausaMs) await page.waitForTimeout(loja.pausaMs); // sites que montam os preços depois de abrir
     const status = resp?.status() ?? 0;
     const urlFinal = page.url();
     if (/account-verification|captcha|validateCaptcha/i.test(urlFinal)) {
@@ -413,8 +467,21 @@ export async function buscarNaLoja(ctx, loja, termo, { limite = 12, timeout = 40
     if (status >= 400) {
       return { loja: loja.nome, id: loja.id, ok: false, erro: `a loja bloqueou o acesso (${status})`, ms: Date.now() - t0, itens: [] };
     }
-    const itens = (await page.evaluate(loja.extrair)).filter((i) => i.nome && i.url && !(i.preco <= 0)).slice(0, limite);
-    return { loja: loja.nome, id: loja.id, ok: true, ms: Date.now() - t0, urlBusca: loja.url(termo), itens };
+    if (loja.esperar) await page.waitForSelector(loja.esperar, { timeout: loja.esperarMs || 12000 }).catch(() => {});
+    // ESPERA INTELIGENTE: lê a página a cada 300 ms e para assim que os produtos aparecem e param de mudar
+    // (antes: pausa fixa de 2–4 s por loja). Teto = pausa antiga + folga, para sites lentos.
+    const teto = Date.now() + Math.max(2500, (loja.pausaMs || 800) + 2500);
+    const ler = async () => (await page.evaluate(loja.extrair).catch(() => [])).filter((i) => i.nome && i.url && !(i.preco <= 0));
+    let itens = await ler(), anterior = -1, estavel = 0;
+    while (Date.now() < teto) {
+      if (itens.length >= limite && itens.length === anterior) break; // cheio e estável
+      if (itens.length && itens.length === anterior && ++estavel >= 2) break; // parou de crescer
+      if (itens.length !== anterior) estavel = 0;
+      anterior = itens.length;
+      await page.waitForTimeout(300);
+      itens = await ler();
+    }
+    return { loja: loja.nome, id: loja.id, ok: true, ms: Date.now() - t0, urlBusca: loja.url(termo), itens: itens.slice(0, limite) };
   } catch (e) {
     return { loja: loja.nome, id: loja.id, ok: false, erro: e.message.split('\n')[0], ms: Date.now() - t0, itens: [] };
   } finally {

@@ -72,6 +72,30 @@ Cada oferta recebe um selo: 🏷 Oficial (loja da marca) · ✓ Loja conhecida �
 15kg ≠ 3kg, 5L ≠ 4L, 128GB ≠ 256GB). Se você não digitar e houver embalagens misturadas, ele avisa e
 mostra botões "40g · 50ml · 200ml" para refinar com um clique. Preço suspeito é medido dentro do mesmo tamanho.
 
+## Rápido como buscador
+
+- **1º resultado em menos de 1 s.** As 30 lojas de busca pública (VTEX e Shopify) e o modo HTML (KaBuM!, Zoom
+  e Nike) respondem sem abrir navegador e entram em toda busca. Só o resto usa o Chrome.
+- **Espera inteligente:** o Mizan lê cada página assim que os produtos aparecem, sem pausa fixa.
+  Rastreadores, anúncios e chats das lojas são bloqueados.
+- **Prazo de 12 s:** uma loja lenta não segura a busca. Ela fica marcada 🐢 e o resultado dela vai para o cache.
+- **Medição:** ⏱ cronômetro em cada busca (1º resultado e tempo total). A página **Desempenho** (link no rodapé)
+  mostra o tempo mediano e o sucesso de cada loja. As rápidas pegam aba antes, e as instáveis são pausadas por 30 min.
+- Medido em 4 buscas: busca completa de 13–18 s caiu para **7–11 s**, com o dobro de lojas.
+
+## Para você (barra lateral 🔔)
+
+- **🔔 Preço caiu:** favorite (☆) uma busca e o **vigia** confere sozinho a cada 3 h, sem Chrome e com a mesma
+  inteligência da tela. Avisa só quando o preço **cai**. O botão ↻ confere na hora.
+- **⭐ Monitorados · 🔥 Descontos das suas buscas · ✨ Talvez você goste · 🕘 Recentes · 🏠 Mais buscados na casa**
+  ("casa" = buscas feitas no Mizan pelo PC e pelos celulares da sua rede Tailscale. O Mizan **não** monitora a internet da casa).
+- No celular, a barra vira uma gaveta aberta pelo 🔔, que mostra a contagem de alertas novos.
+
+## Corretor
+
+Errou o nome? "squishmallow aquisolote" → **"você quis dizer: squishmallow axolote"**. Funciona ao digitar e quando
+a busca não acha nada. Outros exemplos: geladera → geladeira, neutrojena → neutrogena.
+
 ## Assistente e histórico
 
 - Enquanto você digita: sugestões com **correção de erro** (✏️ "geladera brastem" → geladeira brastemp),

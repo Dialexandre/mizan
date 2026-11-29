@@ -7,8 +7,9 @@ import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { join, extname, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { LOJAS_AO_VIVO, LOJAS_SO_ATALHO, buscarNaLoja } from './lojas-ao-vivo.mjs';
+import { LOJAS_AO_VIVO, LOJAS_SO_ATALHO, buscarNaLoja, buscarHtml } from './lojas-ao-vivo.mjs';
 import { CATEGORIAS, lojasPara } from './categorias.mjs';
+import { vigia, rodada, marcarLidos } from './vigia.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = join(RAIZ, 'docs');
@@ -17,6 +18,10 @@ const PORTA = Number(process.env.PORT) || 5180;
 const ORIGENS = new Set(['https://dialexandre.github.io', `http://localhost:${PORTA}`, `http://127.0.0.1:${PORTA}`]);
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const CACHE_MS = 10 * 60 * 1000;
+
+// rastreadores, anúncios, mapas de calor, chats e banners de cookie: nada disso é preciso para ler preço
+const RASTREADORES = /^https?:\/\/([^/]*\.)?(googletagmanager|google-analytics|analytics\.google|doubleclick|googlesyndication|googleadservices|facebook\.net|connect\.facebook|hotjar|clarity\.ms|criteo|tiktok|taboola|outbrain|nr-data|newrelic|datadoghq|browser-intake|segment\.(io|com)|braze|useinsider|dynatrace|smartlook|rdstation|zendesk|zdassets|onesignal|bat\.bing|pinterest|snapchat|adsrvr|amazon-adsystem|adnxs|scorecardresearch|cookielaw|onetrust|trustarc|hubspot|intercom|crazyegg|mouseflow|quantummetric|kwai|branch\.io|appsflyer|blip\.ai|zenvia|movidesk|tawk|jivosite|cloudflareinsights|sentry|bugsnag|optimizely|vwo|abtasty|emarsys|trustvox|ebit)\./i;
+// (não bloqueia Linx/Chaordic/SmartHint/Dynamic Yield: algumas lojas montam a própria busca com eles)
 
 // ---------- Chrome (um só, aquecido, numa janela fora da tela) ----------
 let ctxPromessa = null;
@@ -33,8 +38,13 @@ function chrome() {
         ignoreDefaultArgs: ['--enable-automation'],
       })
       .then(async (ctx) => {
-        // não baixa imagens, fontes e vídeos: a busca fica bem mais rápida (as URLs das fotos continuam vindo)
-        await ctx.route('**/*', (r) => (['image', 'font', 'media'].includes(r.request().resourceType()) ? r.abort() : r.continue()));
+        // não baixa imagens, fontes, vídeos nem rastreadores/anúncios/chat: a página monta muito mais rápido
+        // (as URLs das fotos continuam vindo no HTML)
+        await ctx.route('**/*', (r) => {
+          const req = r.request();
+          if (['image', 'font', 'media'].includes(req.resourceType()) || RASTREADORES.test(req.url())) return r.abort();
+          return r.continue();
+        });
         ctx.on('close', () => { ctxPromessa = null; });
         // a aba inicial fica aberta como âncora: sem nenhuma aba a janela fecha e não dá para abrir outras
         if (!ctx.pages().length) await ctx.newPage();
@@ -91,7 +101,7 @@ function salvarHistorico(lista) {
 const RITMO = { ml: { intervaloMs: 4000, cacheMs: 30 * 60 * 1000 }, google: { intervaloMs: 2500, cacheMs: 30 * 60 * 1000 } };
 
 // no máximo 6 abas carregando ao mesmo tempo (uma combinação de 3 itens pediria 27)
-const MAX_ABAS = 7;
+const MAX_ABAS = 9;
 let abasAtivas = 0;
 const esperandoAba = [];
 async function comAba(fn) {
@@ -119,12 +129,117 @@ async function buscar(loja, termo) {
   const chave = `${loja.id}|${termo.toLowerCase()}`;
   const c = cache.get(chave);
   if (c && Date.now() - c.quando < (RITMO[loja.id]?.cacheMs || CACHE_MS)) return { ...c.resultado, doCache: true };
-  // lojas com busca pública (VTEX/Shopify) não usam aba do Chrome: rápidas e sem fila
-  const ctx = loja.api ? null : await chrome();
-  const r = loja.api ? await buscarNaLoja(null, loja, termo) : await naFila(loja.id, () => comAba(() => buscarNaLoja(ctx, loja, termo)));
+  // 1) busca pública (VTEX/Shopify) e 2) HTML direto não usam aba do Chrome: rápidos e sem fila
+  //    3) só o que não der certo assim vai para o Chrome real
+  let r = loja.api ? await buscarNaLoja(null, loja, termo) : await buscarHtml(loja, termo);
+  if (!r) {
+    const ctx = await chrome();
+    r = await naFila(loja.id, () => comAba(() => buscarNaLoja(ctx, loja, termo)));
+  }
   r.verificadoEm = new Date().toISOString();
   if (r.ok) cache.set(chave, { quando: Date.now(), resultado: r });
+  registrarMetrica(loja, r);
   return r;
+}
+
+// ---------- vigia de preços (favoritos + recentes, só fontes rápidas) ----------
+const lojasRapidasPara = (termo) => [...new Set([...lojasPara(termo).lojas, ...LOJAS_AO_VIVO.filter((l) => l.api)])]
+  .filter((l) => l.api || ['kabum', 'zoom', 'nike'].includes(l.id));
+const buscarRapido = (l, t) => (l.api ? buscarNaLoja(null, l, t) : buscarHtml(l, t));
+let vigiando = false;
+async function rodadaVigia() {
+  if (vigiando) return 0;
+  vigiando = true;
+  try { return await rodada(await lerHistorico(), lojasRapidasPara, buscarRapido); } finally { vigiando = false; }
+}
+setTimeout(() => { rodadaVigia().catch(() => {}); setInterval(() => rodadaVigia().catch(() => {}), 3 * 3600 * 1000); }, 2 * 60 * 1000);
+
+// ---------- corretor de digitação ----------
+const semAcento = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function levenshtein(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+// semelhança 0–1: distância de edição + bônus por começo e final iguais ("aquisolote" × "axolote" → final "olote")
+function parecido(a, b) {
+  a = semAcento(a); b = semAcento(b);
+  let s = 1 - levenshtein(a, b) / Math.max(a.length, b.length);
+  let fim = 0; while (fim < Math.min(a.length, b.length) && a[a.length - 1 - fim] === b[b.length - 1 - fim]) fim++;
+  if (a[0] === b[0]) s += 0.1;
+  if (fim >= 3) s += 0.15;
+  return s;
+}
+const sugerirGoogle = (q) => fetch(`https://suggestqueries.google.com/complete/search?client=firefox&hl=pt-BR&gl=br&q=${encodeURIComponent(q)}`, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2500) })
+  .then((r) => r.json()).then((j) => j[1] || []).catch(() => []);
+async function corrigir(q) {
+  const ws = q.split(/\s+/).filter(Boolean);
+  const cands = [];
+  // palavras suspeitas: da última para a primeira, sem números/modelos
+  const alvos = ws.map((w, i) => i).filter((i) => ws[i].length >= 4 && !/\d/.test(ws[i])).reverse().slice(0, 3);
+  await Promise.all(alvos.flatMap((i) => [1, 2].map(async (n) => {
+    const prefixo = [...ws.slice(0, i), ws[i].slice(0, n)].join(' ');
+    for (const s of await sugerirGoogle(prefixo)) {
+      const sw = s.toLowerCase().split(/\s+/);
+      if (sw.slice(0, i).join(' ') !== ws.slice(0, i).join(' ') || !sw[i]) continue;
+      const nota = parecido(ws[i], sw[i]);
+      if (nota >= 0.55 && sw[i] !== ws[i]) cands.push({ texto: [...ws.slice(0, i), sw[i], ...ws.slice(i + 1)].join(' '), nota });
+    }
+  })));
+  const vistos = new Set();
+  return cands.sort((a, b) => b.nota - a.nota).filter((c) => c.nota >= 0.7 && !vistos.has(c.texto) && vistos.add(c.texto)).slice(0, 3);
+}
+
+// "Talvez você goste": buscas relacionadas às suas (sugestões do Google para o tipo de produto)
+let sugCache = { quando: 0, chave: '', lista: [] };
+async function sugestoesRelacionadas(hist) {
+  // palavras que não dizem o tipo de produto ficam de fora ("kit de ..." virava "kit de emergência")
+  const VAZIAS = new Set(['de', 'da', 'do', 'para', 'com', 'sem', 'e', 'o', 'a', 'kit', 'mini', 'pro', 'max', 'plus']);
+  const base = [...new Set(hist.filter((h) => h.modo === 'unico' && h.resumo).slice(0, 5)
+    .map((h) => h.termo.toLowerCase().split(/\s+/).filter((w) => !VAZIAS.has(w) && w.length > 1).slice(0, 2).join(' ')).filter(Boolean))].slice(0, 3);
+  const chave = base.join('|');
+  if (!base.length) return [];
+  if (sugCache.chave === chave && Date.now() - sugCache.quando < 6 * 3600 * 1000) return sugCache.lista;
+  const ja = new Set(hist.map((h) => h.termo.toLowerCase()));
+  const listas = await Promise.all(base.map((b) => fetch(`https://suggestqueries.google.com/complete/search?client=firefox&hl=pt-BR&gl=br&q=${encodeURIComponent(b + ' ')}`, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2500) })
+    .then((r) => r.json()).then((j) => (j[1] || []).map((s) => ({ texto: s.replace(/[,+]/g, ' ').trim(), porque: b }))).catch(() => [])));
+  const lista = listas.flatMap((l) => l.filter((s) => !ja.has(s.texto.toLowerCase()) && s.texto.split(' ').length >= 3).slice(0, 3)).slice(0, 8);
+  sugCache = { quando: Date.now(), chave, lista };
+  return lista;
+}
+
+// ---------- métricas: tempo e sucesso de cada loja (o Mizan aprende com elas) ----------
+const ARQ_MET = join(RAIZ, 'dados', 'metricas.json');
+let metricas = {};
+readFile(ARQ_MET, 'utf8').then((t) => { metricas = JSON.parse(t); }).catch(() => {});
+let gravarMet = null;
+function registrarMetrica(loja, r) {
+  const m = (metricas[loja.id] ||= { nome: loja.nome, tipo: loja.api || (loja.comparador ? 'comparador' : 'chrome'), ultimas: [] });
+  m.nome = loja.nome;
+  m.ultimas.push({ ms: r.ms ?? null, ok: !!r.ok, n: r.itens?.length || 0, quando: Date.now() });
+  m.ultimas = m.ultimas.slice(-30);
+  clearTimeout(gravarMet);
+  gravarMet = setTimeout(async () => {
+    try { await mkdir(dirname(ARQ_MET), { recursive: true }); await writeFile(ARQ_MET, JSON.stringify(metricas)); } catch {}
+  }, 2000);
+}
+function resumoMetrica(id) {
+  const u = metricas[id]?.ultimas || [];
+  if (!u.length) return null;
+  const tempos = u.filter((x) => x.ok && x.ms).map((x) => x.ms).sort((a, b) => a - b);
+  return {
+    buscas: u.length,
+    sucesso: u.filter((x) => x.ok).length / u.length,
+    comResultado: u.filter((x) => x.n > 0).length / u.length,
+    medianaMs: tempos.length ? tempos[Math.floor(tempos.length / 2)] : null,
+  };
+}
+// loja instável: 5+ tentativas recentes com menos de 30% de sucesso → pausa 30 min
+function pausada(id) {
+  const u = (metricas[id]?.ultimas || []).filter((x) => Date.now() - x.quando < 30 * 60 * 1000).slice(-6);
+  return u.length >= 5 && u.filter((x) => x.ok).length / u.length < 0.3;
 }
 
 // ---------- HTTP ----------
@@ -138,6 +253,43 @@ function cors(req) {
 createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (req.method === 'OPTIONS') { res.writeHead(204, cors(req)).end(); return; }
+
+  // Painel lateral "Para você": alertas de preço, descontos, recentes, monitorados, populares e sugestões
+  if (u.pathname === '/api/painel') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
+    const hist = await lerHistorico();
+    const v = vigia();
+    const semana = Date.now() - 7 * 864e5;
+    const descontos = hist.filter((h) => new Date(h.quando) > semana).flatMap((h) => (h.resumo?.descontos || []).map((d) => ({ ...d, termo: h.termo })))
+      .sort((a, b) => b.pct - a.pct).filter((d, i, a) => a.findIndex((x) => x.url === d.url) === i).slice(0, 6);
+    res.end(JSON.stringify({
+      alertas: v.alertas.slice(0, 8),
+      naoLidos: v.alertas.filter((a) => !a.lido).length,
+      monitorados: hist.filter((h) => h.favorito).slice(0, 10).map((h) => ({ termo: h.termo, resumo: h.resumo, vigia: v.porTermo[h.termo.toLowerCase()]?.ultimo || null, conferido: v.porTermo[h.termo.toLowerCase()]?.ultimaConferencia || null })),
+      recentes: hist.slice(0, 8).map((h) => ({ termo: h.termo, quando: h.quando, resumo: h.resumo, precoAnterior: h.precoAnterior, modo: h.modo })),
+      populares: [...hist].filter((h) => (h.vezes || 1) > 1).sort((a, b) => b.vezes - a.vezes).slice(0, 6).map((h) => ({ termo: h.termo, vezes: h.vezes })),
+      descontos,
+      sugestoes: await sugestoesRelacionadas(hist),
+      ultimaRodada: v.ultimaRodada,
+    }));
+    return;
+  }
+
+  // Vigia: POST conferir agora · DELETE marca alertas como lidos
+  if (u.pathname === '/api/vigia') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
+    if (req.method === 'DELETE') { await marcarLidos(); res.end('{"ok":true}'); return; }
+    if (req.method === 'POST') { const n = await rodadaVigia(); res.end(JSON.stringify({ ok: true, conferidos: n })); return; }
+    res.end(JSON.stringify(vigia()));
+    return;
+  }
+
+  // Desempenho: tempo mediano e taxa de sucesso de cada loja (últimas 30 buscas)
+  if (u.pathname === '/api/metricas') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
+    res.end(JSON.stringify(LOJAS_AO_VIVO.map((l) => ({ id: l.id, nome: l.nome, tipo: l.api || (l.comparador ? 'comparador' : 'chrome'), cat: l.cat, pausada: pausada(l.id), ...resumoMetrica(l.id) }))));
+    return;
+  }
 
   if (u.pathname === '/api/status') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
@@ -176,6 +328,15 @@ createServer(async (req, res) => {
     return;
   }
 
+  // Corretor: "squishmallow aquisolote" → "squishmallow axolote". Para cada palavra suspeita, pede sugestões
+  // a partir do começo dela e escolhe a palavra mais parecida com a digitada.
+  if (u.pathname === '/api/corrigir') {
+    const q = (u.searchParams.get('q') || '').trim().toLowerCase().slice(0, 80);
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
+    res.end(JSON.stringify(await corrigir(q)));
+    return;
+  }
+
   // Histórico de buscas (fica só no seu PC: dados/historico.json, fora do GitHub)
   if (u.pathname === '/api/historico') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) });
@@ -190,7 +351,8 @@ createServer(async (req, res) => {
           const ant = hist.find((h) => h.termo.toLowerCase() === termo.toLowerCase());
           const registro = {
             termo, modo: e.modo, quando: new Date().toISOString(), vezes: (ant?.vezes || 0) + 1,
-            resumo: e.resumo || null, // { menor, loja, url, imagem, nome, lojas, mediana }
+            resumo: e.resumo || null, // { menor, loja, url, imagem, nome, lojas, mediana, descontos }
+            tempo: e.tempo || null, // { totalMs, primeiroMs }
             precoAnterior: ant?.resumo?.menor ?? ant?.precoAnterior ?? null,
             quandoAnterior: ant?.quando || null,
             favorito: ant?.favorito || false,
@@ -277,18 +439,42 @@ createServer(async (req, res) => {
     // a categoria escolhe as lojas: gerais sempre + especializadas (beleza, farmácia, pet, casa…)
     const forcadas = (u.searchParams.get('cats') || '').split(',').filter((c) => CATEGORIAS[c]);
     const todas = u.searchParams.get('todas') === '1';
-    const { categorias, lojas } = todas ? { categorias: [], lojas: LOJAS_AO_VIVO } : lojasPara(termo, forcadas);
-    enviar('inicio', { termo, categorias, lojas: lojas.map((l) => l.nome), soAtalho: LOJAS_SO_ATALHO, totalLojas: LOJAS_AO_VIVO.length });
+    const escolha = todas ? { categorias: [], lojas: LOJAS_AO_VIVO } : lojasPara(termo, forcadas);
+    const { categorias } = escolha;
+    // VER DE TUDO: as lojas de busca pública (VTEX/Shopify) custam < 1 s e não usam aba → entram em toda busca
+    let lojas = [...new Set([...escolha.lojas, ...LOJAS_AO_VIVO.filter((l) => l.api)])];
+    // lojas instáveis ficam de fora por 30 min (sem atrasar as outras)
+    const pausadas = lojas.filter((l) => !l.api && pausada(l.id));
+    lojas = lojas.filter((l) => !pausadas.includes(l));
+    // ordem: rápidas primeiro; entre as do Chrome, quem costuma responder antes pega aba antes
+    const media = (l) => resumoMetrica(l.id)?.medianaMs ?? 6000;
+    lojas.sort((a, b) => (!!b.api - !!a.api) || media(a) - media(b));
+    const PRAZO = Number(u.searchParams.get('prazo')) || 12000;
+    enviar('inicio', { termo, categorias, lojas: lojas.map((l) => l.nome), pausadas: pausadas.map((l) => l.nome), soAtalho: LOJAS_SO_ATALHO, totalLojas: LOJAS_AO_VIVO.length, prazoMs: PRAZO });
     const t0 = Date.now();
+    let primeiroMs = null, ofertas = 0;
+    const pendentes = new Set(lojas.map((l) => l.id));
+    // prazo: quem não respondeu a tempo é avisado como "lenta"; a busca dela continua e vai para o cache
+    const corte = setTimeout(() => {
+      for (const l of lojas.filter((x) => pendentes.has(x.id))) {
+        pendentes.delete(l.id);
+        if (aberto) enviar('loja', { loja: l.nome, id: l.id, ok: false, lenta: true, erro: `passou de ${PRAZO / 1000} s, ficou para a próxima`, ms: PRAZO, itens: [] });
+      }
+      if (aberto) { enviar('fim', { ms: Date.now() - t0, primeiroMs, ofertas, cortou: true }); res.end(); aberto = false; }
+    }, PRAZO);
     await Promise.all(
       lojas.map(async (l) => {
         let r;
         try { r = await buscar(l, termo); } catch (e) { r = { loja: l.nome, id: l.id, ok: false, erro: e.message.split('\n')[0], itens: [] }; }
+        if (!pendentes.delete(l.id)) return; // chegou depois do prazo: fica só no cache
+        if (r.itens?.length && primeiroMs == null) primeiroMs = Date.now() - t0;
+        ofertas += r.itens?.length || 0;
         if (aberto) enviar('loja', { ...r, curada: !!l.curada, oficial: !!l.oficial, comparador: !!l.comparador });
       }),
     );
-    console.log(`busca "${termo}" em ${Date.now() - t0} ms`);
-    if (aberto) { enviar('fim', { ms: Date.now() - t0 }); res.end(); }
+    clearTimeout(corte);
+    console.log(`busca "${termo}": 1º resultado ${primeiroMs} ms, completa ${Date.now() - t0} ms, ${ofertas} ofertas, ${lojas.length} lojas`);
+    if (aberto) { enviar('fim', { ms: Date.now() - t0, primeiroMs, ofertas }); res.end(); }
     return;
   }
 
