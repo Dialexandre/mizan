@@ -57,7 +57,9 @@
         <div class="cmp-nome" title="${esc(p.nome)}">${esc(p.nome)}</div>
         <div class="cmp-preco">${brl(p.preco)}</div>
         <div class="pequeno">${dif(p)}</div>
-        <div class="pequeno sub">${esc(p.loja || '')}${p.nota ? ` · ★ ${(+p.nota).toFixed(1).replace('.', ',')} (${p.avaliacoes})` : ''}${p.ofertasDaMarca > 1 ? ` · ${p.ofertasDaMarca} ofertas da marca` : ''}</div>
+        <div class="cmp-loja">${window.MizanAoVivo?.logoLoja({ loja: p.loja, url: p.url }, 22) || ''}<span>${esc(p.loja || '')}</span>
+          <a class="pequeno" href="${esc(window.MizanAoVivo?.linkReputacao(p.loja || '') || '#')}" target="_blank" rel="noopener" title="reputação da loja no Reclame Aqui">reputação ↗</a></div>
+        <div class="pequeno">${window.MizanAoVivo?.estrelas(p.nota ?? null, p.avaliacoes) || ''}${p.ofertasDaMarca > 1 ? ` <span class="sub">· ${p.ofertasDaMarca} ofertas da marca</span>` : ''}</div>
         <div class="cmp-acoes">
           ${p.url ? `<a class="botao pequeno" target="_blank" rel="noopener" href="${esc(p.url)}">Ver na loja ↗</a>` : ''}
           <a class="botao secundario pequeno" href="#/buscar/${encodeURIComponent(p.sua ? d.termo : curto(p.nome))}">Todas as lojas</a>

@@ -202,6 +202,55 @@
     return { nivel: 'desconhecida', rotulo: '⚠ Desconhecida', ok: false, dica: `Loja pouco conhecida: confira no Reclame Aqui antes.`, reclameAqui: `https://www.reclameaqui.com.br/busca/?q=${encodeURIComponent(loja)}` };
   }
 
+  // ---------- identidade visual das lojas: logotipo, estrelas, perfil ----------
+  const DOMINIOS = {
+    'amazon': 'amazon.com.br', 'mercado livre': 'mercadolivre.com.br', 'americanas': 'americanas.com.br', 'magalu': 'magazineluiza.com.br',
+    'kabum!': 'kabum.com.br', 'casas bahia': 'casasbahia.com.br', 'ponto': 'pontofrio.com.br', 'extra': 'extra.com.br', 'carrefour': 'carrefour.com.br',
+    'fast shop': 'fastshop.com.br', 'shopee': 'shopee.com.br', 'aliexpress': 'aliexpress.com', 'shein': 'shein.com', 'submarino': 'submarino.com.br',
+    'drogasil': 'drogasil.com.br', 'droga raia': 'drogaraia.com.br', 'pague menos': 'paguemenos.com.br', 'drogaria sao paulo': 'drogariasaopaulo.com.br',
+    'drogarias pacheco': 'drogariaspacheco.com.br', 'panvel': 'panvel.com', 'drogaria venancio': 'drogariavenancio.com.br', 'ultrafarma': 'ultrafarma.com.br',
+    'o boticario': 'boticario.com.br', 'natura': 'natura.com.br', 'sephora': 'sephora.com.br', 'beleza na web': 'belezanaweb.com.br', 'epoca cosmeticos': 'epocacosmeticos.com.br',
+    'netshoes': 'netshoes.com.br', 'centauro': 'centauro.com.br', 'decathlon': 'decathlon.com.br', 'nike': 'nike.com.br', 'adidas': 'adidas.com.br', 'dafiti': 'dafiti.com.br',
+    'zattini': 'zattini.com.br', 'insider': 'insiderstore.com.br', 'leroy merlin': 'leroymerlin.com.br', 'madeiramadeira': 'madeiramadeira.com.br', 'mobly': 'mobly.com.br',
+    'havan': 'havan.com.br', 'kalunga': 'kalunga.com.br', 'pichau': 'pichau.com.br', 'terabyte': 'terabyteshop.com.br', 'petz': 'petz.com.br', 'petlove': 'petlove.com.br',
+    'cobasi': 'cobasi.com.br', 'ri happy': 'rihappy.com.br', 'pbkids': 'pbkids.com.br', 'polishop': 'polishop.com.br', 'webcontinental': 'webcontinental.com.br',
+    'samsung': 'samsung.com', 'apple': 'apple.com', 'girafa': 'girafa.com.br', 'lojas colombo': 'colombo.com.br', 'gazin': 'gazin.com.br', 'electrolux': 'electrolux.com.br',
+    'zoom': 'zoom.com.br', 'google shopping': 'google.com', 'atacadao': 'atacadao.com.br', 'pao de acucar': 'paodeacucar.com', 'sams club': 'samsclub.com.br',
+  };
+  const dominioDe = (it) => {
+    const k = norm(it.loja).replace(/\.com(\.br)?$/, '').trim();
+    if (DOMINIOS[k]) return DOMINIOS[k];
+    try { const h = new URL(it.url).hostname.replace(/^www\./, ''); if (!/google\.|zoom\.com|buscape/.test(h)) return h; } catch {}
+    return null;
+  };
+  // cor estável a partir do nome (para o avatar de quem não tem logotipo)
+  const corDe = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 55% 45%)`; };
+  function logoLoja(it, tam = 32) {
+    const d = dominioDe(it);
+    const ini = String(it.loja || '?').replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || '?';
+    const avatar = `<span class="logo-loja avatar" style="width:${tam}px;height:${tam}px;background:${corDe(it.loja)}">${esc(ini)}</span>`;
+    if (!d) return avatar;
+    return `<span class="logo-loja" style="width:${tam}px;height:${tam}px"><img src="https://www.google.com/s2/favicons?domain=${esc(d)}&sz=64" alt="${esc(it.loja)}" loading="lazy"
+      onerror="this.parentElement.outerHTML='<span class=&quot;logo-loja avatar&quot; style=&quot;width:${tam}px;height:${tam}px;background:${corDe(it.loja)}&quot;>${esc(ini)}</span>'"></span>`;
+  }
+  function estrelas(nota, n, escala = 5) {
+    if (nota == null) return '<span class="estrelas vazia">sem avaliações</span>';
+    const pct = Math.max(0, Math.min(100, (nota / escala) * 100));
+    return `<span class="estrelas" title="${String(nota).replace('.', ',')} de ${escala}${n ? ` · ${n.toLocaleString('pt-BR')} avaliações` : ''}">
+      <span class="e-fundo">★★★★★<span class="e-cheio" style="width:${pct}%">★★★★★</span></span>
+      <b>${(+nota).toFixed(1).replace('.', ',')}</b>${n ? `<span class="sub">(${n.toLocaleString('pt-BR')})</span>` : ''}</span>`;
+  }
+  const linkReputacao = (loja) => `https://www.reclameaqui.com.br/busca/?q=${encodeURIComponent(loja)}`;
+  // explica em uma linha por que a loja é (ou não) confiável
+  function perfilLoja(it) {
+    return {
+      oficial: 'Loja oficial da marca: nota fiscal, garantia e assistência no Brasil',
+      grande: 'Loja conhecida, com nota fiscal e garantia no Brasil',
+      parceiro: `Vendedor parceiro${it.vendedor ? ' (' + it.vendedor + ')' : ''} dentro de ${it.loja}: confira a reputação do vendedor`,
+      desconhecida: 'Loja pouco conhecida: confira a reputação antes de comprar',
+    }[it.conf?.nivel] || '';
+  }
+
   // ---------- estado ----------
   let estado = null;
 
@@ -389,26 +438,41 @@
 
   function cartaoGrupo(g, parteIdx) {
     const economia = g.max != null && g.min != null && g.max > g.min ? g.max - g.min : 0;
-    const img = g.imagem ? `<img class="thumb" src="${esc(g.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : '<div class="thumb semimg">📦</div>';
-    return `<div class="card grupo">
-      <div class="grupo-topo">${img}
+    const img = g.imagem ? `<img class="g-foto" src="${esc(g.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;g-foto semimg&quot;>📦</div>'">` : '<div class="g-foto semimg">📦</div>';
+    const voltagens = new Set(g.itens.map((i) => voltagem(i.nome)).filter((v) => v && v !== 'bivolt'));
+    const VISIVEIS = 4;
+    const aberto = estado.expandidos?.has(g.chave);
+    return `<article class="card grupo ${aberto ? 'aberto' : ''}" data-chave="${esc(g.chave)}">
+      <header class="grupo-topo">${img}
         <div class="grupo-info">
-          <div class="grupo-nome">${esc(g.nome)}</div>
-          <div class="pequeno sub">${g.lojas.length > 1 ? `<b class="multi">${g.lojas.length} lojas</b> · ` : ''}${g.nota ? `★ ${g.nota.toFixed(1).replace('.', ',')} (${g.avaliacoes.toLocaleString('pt-BR')})` : 'sem nota'}${g.rel < 0.75 ? ' · <i>similar</i>' : ''}</div>
-          <div class="grupo-preco">${brl(g.min)}${economia ? ` <span class="pequeno sub">economia de ${brl(economia)} vs. ${brl(g.max)}</span>` : ''}</div>
-          ${g.suspeito ? '<div class="alerta">⚠ Muito abaixo da média das lojas — confira vendedor, modelo e se não é usado/falsificado.</div>' : ''}
-          ${new Set(g.itens.map((i) => voltagem(i.nome)).filter((v) => v && v !== 'bivolt')).size > 1 ? '<div class="alerta">⚡ Há versões 127V e 220V aqui: confira a voltagem da sua casa antes de comprar.</div>' : ''}
-        </div></div>
-      <table class="ofertas"><tbody>${g.itens.map((i, k) => `<tr class="${i === g.melhor && i.preco != null ? 'menor-linha' : ''}">
-        <td><b>${esc(i.loja)}</b> <span class="tag conf-${i.conf.nivel}" title="${esc(i.conf.dica || 'loja grande ou oficial, com nota fiscal e garantia no Brasil')}">${i.conf.rotulo}</span>
-          ${i.vendedor && i.vendedor !== i.loja ? `<div class="pequeno sub">vendido por ${esc(i.vendedor)}</div>` : ''}
-          ${i.fonte ? `<div class="pequeno sub">via ${esc(i.fonte)}${i.lojasComparadas ? ` · comparou ${i.lojasComparadas} lojas` : ''}</div>` : ''}
-          ${i.conf.reclameAqui ? `<a class="pequeno" target="_blank" rel="noopener" href="${esc(i.conf.reclameAqui)}">ver no Reclame Aqui</a>` : ''}</td>
-        <td class="pequeno">${esc(i.nome.length > 70 ? i.nome.slice(0, 70) + '…' : i.nome)}${voltagem(i.nome) ? ` <span class="tag volt">${voltagem(i.nome)}</span>` : ''}${tamanho(i.nome) ? ` <span class="tag volt">${tamanho(i.nome)}</span>` : ''}${i.suspeito ? ' <span class="tag conf-desconhecida" title="muito abaixo do preço típico: risco de golpe, usado ou falsificado">⚠ preço suspeito</span>' : ''}${i.patrocinado ? ' <span class="tag">patrocinado</span>' : ''}${i.frete ? ` <span class="tag ok">${esc(i.frete)}</span>` : ''}${i.parcelado ? `<div class="sub">${esc(i.parcelado)}</div>` : ''}</td>
-        <td class="num"><b>${brl(i.preco)}</b>${i.precoDe ? `<div class="pequeno sub">de <s>${brl(i.precoDe)}</s> <span class="bom">−${Math.round((1 - i.preco / i.precoDe) * 100)}%</span></div>` : ''}</td>
-        <td class="num"><a class="botao pequeno" target="_blank" rel="noopener" href="${esc(i.url)}">Ver ↗</a>${estado.modo === 'combo' ? ` <button class="secundario pequeno" data-escolher="${parteIdx}" data-url="${esc(i.url)}">Usar</button>` : ''}</td>
-      </tr>`).join('')}</tbody></table>
-    </div>`;
+          <h3 class="grupo-nome">${esc(g.nome)}</h3>
+          <div class="grupo-meta">${estrelas(g.nota, g.avaliacoes)}${g.lojas.length > 1 ? `<span class="pilula">${g.lojas.length} lojas</span>` : ''}${g.rel < 0.75 ? '<span class="pilula fraca">similar</span>' : ''}</div>
+          <div class="grupo-preco"><span class="rotulo-preco">a partir de</span> ${brl(g.min)}</div>
+          ${economia ? `<div class="economia">💡 Até <b>${brl(economia)}</b> mais barato que na loja mais cara (${brl(g.max)})</div>` : ''}
+        </div>
+      </header>
+      ${g.suspeito ? '<div class="alerta">⚠ Muito abaixo da média das lojas — confira vendedor, modelo e se não é usado/falsificado.</div>' : ''}
+      ${voltagens.size > 1 ? '<div class="alerta">⚡ Há versões 127V e 220V aqui: confira a voltagem da sua casa antes de comprar.</div>' : ''}
+      <div class="ofertas-lista">${g.itens.map((i, k) => `
+        <div class="oferta ${i === g.melhor && i.preco != null ? 'melhor' : ''} ${k >= VISIVEIS ? 'extra' : ''}">
+          ${logoLoja(i, 36)}
+          <div class="of-loja">
+            <div class="of-nome-loja">${esc(i.loja)} <span class="tag conf-${i.conf.nivel}" title="${esc(perfilLoja(i))}">${i.conf.rotulo}</span>${i === g.melhor ? ' <span class="tag melhor-tag">menor preço</span>' : ''}</div>
+            <div class="of-detalhe">${[i.vendedor && i.vendedor !== i.loja ? `vendido por ${esc(i.vendedor)}` : '', i.fonte ? `via ${esc(i.fonte)}${i.lojasComparadas ? ` (${i.lojasComparadas} lojas)` : ''}` : '', i.nota ? estrelas(i.nota, i.avaliacoes) : ''].filter(Boolean).join(' · ')}
+              · <a href="${esc(linkReputacao(i.loja))}" target="_blank" rel="noopener" title="ver a nota da loja no Reclame Aqui">reputação ↗</a></div>
+            <div class="of-produto" title="${esc(i.nome)}">${esc(i.nome)}</div>
+            <div class="of-tags">${voltagem(i.nome) ? `<span class="tag volt">${voltagem(i.nome)}</span>` : ''}${tamanho(i.nome) ? `<span class="tag volt">${tamanho(i.nome)}</span>` : ''}${i.suspeito ? '<span class="tag conf-desconhecida" title="muito abaixo do preço típico: risco de golpe, usado ou falsificado">⚠ preço suspeito</span>' : ''}${i.patrocinado ? '<span class="tag">patrocinado</span>' : ''}${i.frete ? `<span class="tag ok">${esc(i.frete)}</span>` : ''}</div>
+          </div>
+          <div class="of-preco">
+            <b>${brl(i.preco)}</b>
+            ${i.precoDe ? `<span class="de">de <s>${brl(i.precoDe)}</s> <span class="selo-desc">−${Math.round((1 - i.preco / i.precoDe) * 100)}%</span></span>` : ''}
+            ${i.parcelado ? `<span class="parcelas">${esc(i.parcelado)}</span>` : ''}
+          </div>
+          <div class="of-acao"><a class="botao pequeno" target="_blank" rel="noopener" href="${esc(i.url)}">Ver ↗</a>${estado.modo === 'combo' ? `<button class="secundario pequeno" data-escolher="${parteIdx}" data-url="${esc(i.url)}">Usar</button>` : ''}</div>
+        </div>`).join('')}
+      </div>
+      ${g.itens.length > VISIVEIS ? `<button class="ver-mais secundario pequeno" data-ver-mais>${aberto ? 'Mostrar menos' : `Ver mais ${g.itens.length - VISIVEIS} ofertas`}</button>` : ''}
+    </article>`;
   }
 
   function blocoParte(parte, idx, compacto) {
@@ -481,15 +545,31 @@
     return `<div class="veredito-rapido">
       <div class="respostas">${tem}${preco}${pode}</div>${correcoes}
       ${melhor ? `<div class="card escolha">
-        ${melhor.imagem ? `<img class="escolha-img" src="${esc(melhor.imagem)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
+        <div class="escolha-foto">${melhor.imagem ? `<img class="escolha-img" src="${esc(melhor.imagem)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : '<div class="escolha-img semimg">📦</div>'}</div>
         <div class="escolha-info">
-          <div class="sub pequeno">Melhor opção agora</div>
-          <div class="grupo-nome">${esc(melhor.nome)}</div>
-          <div class="escolha-preco">${brl(melhor.preco)}</div>
-          <div class="pequeno">${esc(melhor.loja)} <span class="tag conf-${melhor.conf.nivel}">${melhor.conf.rotulo}</span>${voltagem(melhor.nome) ? ` <span class="tag volt">⚡ ${voltagem(melhor.nome)}</span>` : ''}${tamanho(melhor.nome) ? ` <span class="tag volt">📏 ${tamanho(melhor.nome)}</span>` : ''}${melhor.parcelado ? ` · ${esc(melhor.parcelado)}` : ''}${melhor.frete ? ` · ${esc(melhor.frete)}` : ''}</div>
-          <a class="botao grande" target="_blank" rel="noopener" href="${esc(melhor.url)}">Comprar na ${esc(melhor.loja)} ↗</a>
-          <a class="botao secundario grande" href="#/similares/${encodeURIComponent(parte.termo)}" title="alternativas de outras marcas no mesmo nicho e faixa de preço">🔀 Comparar com outras marcas</a>
-          ${alternativas.length ? `<div class="alternativas pequeno"><span class="sub">Outras opções:</span> ${alternativas.map((a) => `<a target="_blank" rel="noopener" href="${esc(a.url)}">${esc(a.loja)} ${brl(a.preco)}</a>`).join(' · ')}</div>` : ''}
+          <div class="sobretitulo">🏆 Melhor opção agora</div>
+          <h3 class="escolha-nome">${esc(melhor.nome)}</h3>
+          <div class="escolha-tags">${voltagem(melhor.nome) ? `<span class="tag volt">⚡ ${voltagem(melhor.nome)}</span>` : ''}${tamanho(melhor.nome) ? `<span class="tag volt">📏 ${tamanho(melhor.nome)}</span>` : ''}${melhor.frete ? `<span class="tag ok">${esc(melhor.frete)}</span>` : ''}</div>
+          <div class="escolha-preco-linha">
+            <span class="escolha-preco">${brl(melhor.preco)}</span>
+            ${melhor.precoDe ? `<span class="de">de <s>${brl(melhor.precoDe)}</s> <span class="selo-desc">−${Math.round((1 - melhor.preco / melhor.precoDe) * 100)}%</span></span>` : ''}
+          </div>
+          ${melhor.parcelado ? `<div class="parcelas">${esc(melhor.parcelado)}</div>` : ''}
+          <div class="loja-bloco">
+            ${logoLoja(melhor, 44)}
+            <div class="loja-bloco-txt">
+              <div><b>${esc(melhor.loja)}</b> <span class="tag conf-${melhor.conf.nivel}">${melhor.conf.rotulo}</span></div>
+              <div class="pequeno sub">${esc(perfilLoja(melhor))}</div>
+              <div class="pequeno">${melhor.nota ? `Avaliação do produto nesta loja: ${estrelas(melhor.nota, melhor.avaliacoes)}` : '<span class="sub">Esta loja não mostra avaliações do produto</span>'}
+                · <a href="${esc(linkReputacao(melhor.loja))}" target="_blank" rel="noopener">Reputação da loja no Reclame Aqui ↗</a></div>
+            </div>
+          </div>
+          <div class="escolha-acoes">
+            <a class="botao grande" target="_blank" rel="noopener" href="${esc(melhor.url)}">Comprar na ${esc(melhor.loja)} ↗</a>
+            <a class="botao secundario grande" href="#/similares/${encodeURIComponent(parte.termo)}" title="alternativas de outras marcas no mesmo nicho e faixa de preço">🔀 Comparar com outras marcas</a>
+          </div>
+          ${alternativas.length ? `<div class="alternativas"><div class="sub pequeno">Outras opções confiáveis</div>
+            <div class="alt-lista">${alternativas.map((a) => `<a class="alt" target="_blank" rel="noopener" href="${esc(a.url)}">${logoLoja(a, 22)}<span>${esc(a.loja)}</span><b>${brl(a.preco)}</b></a>`).join('')}</div></div>` : ''}
         </div></div>` : carregando ? esqueleto(1) : ''}
       ${suspeitos ? `<div class="alerta">⚠ Descartei ${suspeitos} oferta(s) com preço bom demais para ser verdade (risco de golpe, usado ou falsificado).</div>` : ''}
       ${(() => {
@@ -521,7 +601,7 @@
         <div class="g-titulo">Menor preço por loja</div>
         <div class="g-sub">mesmo produto · ${estado.soConfiaveis ? 'só lojas confiáveis' : 'todas as lojas'} · clique para abrir</div>
         ${linhas.map((o, i) => `<a class="g-linha" target="_blank" rel="noopener" href="${esc(o.url)}" data-tip="${esc(`${o.loja} — ${brl(o.preco)}\n${o.nome}${o.vendedor ? '\nvendido por ' + o.vendedor : ''}${o.fonte ? '\nvia ' + o.fonte : ''}`)}">
-          <span class="g-rotulo">${esc(o.loja)}</span>
+          <span class="g-rotulo">${logoLoja(o, 20)}${esc(o.loja)}</span>
           <span class="g-trilho"><i class="g-barra ${i === 0 ? 'melhor' : ''}" style="width:${Math.max(4, (o.preco / max) * 100)}%"></i></span>
           <span class="g-valor">${brl(o.preco)}${i > 0 ? `<small>+${brl(o.preco - linhas[0].preco)}</small>` : '<small>mais barato</small>'}</span>
         </a>`).join('')}
@@ -530,7 +610,7 @@
         <div class="g-titulo">Onde cada oferta cai</div>
         <div class="g-sub">cada ponto é uma oferta · linha tracejada = preço típico ${brl(med)}</div>
         <div class="faixa">
-          ${lojasFaixa.map((l) => `<div class="f-linha"><span class="g-rotulo">${esc(l)}</span><span class="f-trilho">
+          ${lojasFaixa.map((l) => `<div class="f-linha"><span class="g-rotulo">${logoLoja(porLoja.get(l), 20)}${esc(l)}</span><span class="f-trilho">
             <span class="f-mediana" style="left:${pos(med)}%"></span>
             ${base.filter((o) => o.loja === l).map((o) => `<a class="f-ponto ${o.preco === min ? 'melhor' : ''}" target="_blank" rel="noopener" href="${esc(o.url)}" style="left:${pos(o.preco)}%" data-tip="${esc(`${o.loja} — ${brl(o.preco)}\n${o.nome}`)}"></a>`).join('')}
           </span></div>`).join('')}
@@ -666,6 +746,12 @@
     }
     if (rapida && modo !== 'unico') html += `<p class="pequeno sub">Quer ver gráficos, todas as ofertas e trocar itens? Use 🔍 Completa.</p>`;
     container.innerHTML = html;
+    container.querySelectorAll('[data-ver-mais]').forEach((b) => b.addEventListener('click', () => {
+      const ch = b.closest('[data-chave]').dataset.chave;
+      estado.expandidos ||= new Set();
+      if (estado.expandidos.has(ch)) estado.expandidos.delete(ch); else estado.expandidos.add(ch);
+      desenhar();
+    }));
     container.querySelectorAll('[data-categoria]').forEach((b) => b.addEventListener('click', () => iniciar(container, estado.entrada, estado.visao, { cats: [b.dataset.categoria] })));
     container.querySelector('[data-todas]')?.addEventListener('click', () => iniciar(container, estado.entrada, estado.visao, { todas: true }));
     container.querySelectorAll('[data-visao]').forEach((b) => b.addEventListener('click', () => {
@@ -692,5 +778,5 @@
     }));
   }
 
-  window.MizanAoVivo = { iniciar, relevancia, assinatura, API, servidorLigado, prepararItem, melhorDaParte, tamanho, atributos, detectorSuspeito, mediana };
+  window.MizanAoVivo = { iniciar, relevancia, assinatura, API, servidorLigado, prepararItem, melhorDaParte, tamanho, atributos, detectorSuspeito, mediana, logoLoja, estrelas, linkReputacao };
 })();
