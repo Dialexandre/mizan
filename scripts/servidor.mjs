@@ -534,7 +534,9 @@ createServer(async (req, res) => {
         if (!pendentes.delete(l.id)) return; // chegou depois do prazo: fica só no cache
         if (r.itens?.length && primeiroMs == null) primeiroMs = Date.now() - t0;
         ofertas += r.itens?.length || 0;
-        if (aberto) enviar('loja', { ...r, curada: !!l.curada, oficial: !!l.oficial, comparador: !!l.comparador });
+        // categoria de cada item: "hambúrguer congelado air fryer" (mercado) não compete com uma air fryer (eletro)
+        const itens = (r.itens || []).map((it) => ({ ...it, cats: detectarCategorias(it.nome) }));
+        if (aberto) enviar('loja', { ...r, itens, curada: !!l.curada, oficial: !!l.oficial, comparador: !!l.comparador, lojaCats: l.cat || [] });
       }),
     );
     clearTimeout(corte);

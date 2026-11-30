@@ -40,10 +40,72 @@
     const atributos = [...new Set(todos.flatMap((p) => Object.keys(p.atributos || {})))];
     const maxP = Math.max(...todos.map((p) => p.preco));
     const vivo = [d.termo, ...d.alternativas.map((a) => curto(a.nome))].join(', ');
+    const segundos = ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',');
+
+    // 🏆 PLACAR MIZAN: 0–100 em preço, avaliação, recursos e confiança; a prioridade muda os pesos
+    const PESOS = { equilibrado: { preco: 0.35, aval: 0.35, rec: 0.2, conf: 0.1 }, preco: { preco: 0.6, aval: 0.2, rec: 0.1, conf: 0.1 },
+      avaliacao: { preco: 0.2, aval: 0.6, rec: 0.1, conf: 0.1 }, recursos: { preco: 0.2, aval: 0.2, rec: 0.5, conf: 0.1 } };
+    const maxAttr = Math.max(1, ...todos.map(nAttr));
+    const dims = (p) => ({
+      preco: min / p.preco,
+      aval: p.nota && p.avaliacoes ? (p.nota / 5) * Math.min(1, Math.log10(1 + p.avaliacoes) / 3) : null, // sem avaliações = sem dado
+      rec: nAttr(p) / maxAttr,
+      conf: /oficial/i.test(p.selo || '') ? 1 : p.sua || /conhecida|grande/i.test(p.selo || '') ? 0.85 : 0.5,
+    });
+    const placar = (prio) => {
+      const w = PESOS[prio] || PESOS.equilibrado;
+      const lista = todos.map((p) => {
+        const dm = dims(p);
+        // sem avaliação de compradores = incerteza: conta como neutro (50), nem bom nem ruim
+        const aval = dm.aval == null ? 0.5 : dm.aval;
+        const pts = Math.round(100 * (w.preco * dm.preco + w.aval * aval + w.rec * dm.rec + w.conf * dm.conf));
+        return { p, dm, pts };
+      }).sort((a, b) => b.pts - a.pts);
+      lista.forEach((x, i) => { x.pos = i; });
+      return lista;
+    };
+    let prio = 'equilibrado';
+    try { prio = localStorage.getItem('mizan:prioridade') || 'equilibrado'; } catch {}
+
+    const render = () => {
+    const P = placar(prio);
+    const posDe = (p) => P.find((x) => x.p === p);
+    const medalha = (p) => { const x = posDe(p); return `<div class="cmp-placar"><span class="medalha">${['🥇', '🥈', '🥉'][x.pos] || `${x.pos + 1}º`}</span><b class="pts">${x.pts}</b><span class="sub pequeno">pts</span></div>`; };
+    const barra = (rot, v) => `<div class="mini-barra"><span>${rot}</span><i><b style="width:${v == null ? 0 : Math.round(v * 100)}%"></b></i><em>${v == null ? '—' : Math.round(v * 100)}</em></div>`;
+    const campeao = P[0];
+    const motivo = (() => {
+      const dm = campeao.dm, m = [];
+      if (dm.preco >= 0.97) m.push('o menor preço'); else if (dm.preco >= 0.85) m.push('preço competitivo');
+      if (dm.aval != null && dm.aval >= 0.85) m.push(`★ ${(+campeao.p.nota).toFixed(1).replace('.', ',')} com ${campeao.p.avaliacoes.toLocaleString('pt-BR')} avaliações`);
+      if (dm.rec >= 0.99 && nAttr(campeao.p)) m.push('mais recursos no anúncio');
+      return m.length ? m.join(', ') : 'o melhor equilíbrio geral';
+    })();
 
     app.innerHTML = `<a href="#/" class="pequeno">← Início</a>
       <h1>🔀 Outras marcas para “${esc(d.termo)}”</h1>
-      <p class="sub">Nicho <b>${esc(d.nicho)}</b> · faixa ${brl(d.faixa[0])} – ${brl(d.faixa[1])} · ${d.marcasEncontradas} marcas analisadas em lojas confiáveis · ⏱ ${((Date.now() - t0) / 1000).toFixed(1).replace('.', ',')} s</p>
+      <p class="sub">Nicho <b>${esc(d.nicho)}</b> · faixa ${brl(d.faixa[0])} – ${brl(d.faixa[1])} · ${d.marcasEncontradas} marcas analisadas em lojas confiáveis · ⏱ ${segundos} s</p>
+
+      <div class="card campeao">
+        <div class="campeao-foto">${img(campeao.p.imagem)}</div>
+        <div class="campeao-txt">
+          <div class="sobretitulo">🏆 Melhor escolha para você</div>
+          <h2 class="campeao-nome">${esc(Marca(campeao.p.marca))} · ${esc(curto(campeao.p.nome))}</h2>
+          <div class="campeao-linha"><span class="campeao-pts">${campeao.pts}<small>/100</small></span><span class="cmp-preco">${brl(campeao.p.preco)}</span>${campeao.p.sua ? '<span class="tag">é a sua busca</span>' : dif(campeao.p)}</div>
+          <p class="sub">Venceu por ${esc(motivo)}.</p>
+          <div class="prioridades"><span class="sub pequeno">Priorizar:</span>${[['equilibrado', '⚖️ Equilibrado'], ['preco', '💰 Preço'], ['avaliacao', '⭐ Avaliação'], ['recursos', '🧰 Recursos']]
+            .map(([k, t]) => `<button class="chip ${prio === k ? 'on' : ''}" data-prio="${k}">${t}</button>`).join('')}</div>
+          ${campeao.p.url ? `<a class="botao" target="_blank" rel="noopener" href="${esc(campeao.p.url)}">Ver ${/^(mercado livre|carrefour|o botic|zoom|extra|ponto)/i.test(campeao.p.loja || '') ? 'no' : 'na'} ${esc(campeao.p.loja || 'loja')} ↗</a>` : ''}
+        </div>
+      </div>
+
+      <h2>🏆 Placar Mizan</h2>
+      <div class="placar">${P.map((x) => `<div class="placar-linha ${x.pos === 0 ? 'lider' : ''}">
+        <span class="medalha">${['🥇', '🥈', '🥉'][x.pos] || `${x.pos + 1}º`}</span>
+        <span class="placar-nome"><b>${esc(Marca(x.p.marca))}</b>${x.p.sua ? ' <span class="tag">sua</span>' : ''}<small>${brl(x.p.preco)}</small></span>
+        <span class="placar-barras">${barra('Preço', x.dm.preco)}${barra('Avaliação', x.dm.aval)}${barra('Recursos', x.dm.rec)}${barra('Confiança', x.dm.conf)}</span>
+        <span class="placar-total"><b>${x.pts}</b><small>pts</small></span>
+      </div>`).join('')}</div>
+      <p class="sub pequeno">Pontuação de 0 a 100. Avaliação = nota × quantidade de avaliações (4,9 com 3 votos vale menos que 4,7 com 800). Sem avaliações de compradores, conta como neutro (50). Recursos = o que o anúncio informa.</p>
 
       <div class="respostas">
         <div class="resposta sim"><div class="r-pergunta">💰 Mais barato</div><div class="r-texto"><b>${esc(Marca(maisBarato.marca))}</b> · ${brl(maisBarato.preco)}${maisBarato.sua ? ' (a sua busca já é a mais barata)' : ` · ${dif(maisBarato)}`}</div></div>
@@ -51,7 +113,9 @@
         <div class="resposta ${nAttr(maisCompleto) ? 'sim' : 'espera'}"><div class="r-pergunta">🧰 Mais recursos no anúncio</div><div class="r-texto">${nAttr(maisCompleto) ? `<b>${esc(Marca(maisCompleto.marca))}</b> · ${Object.entries(maisCompleto.atributos).slice(0, 4).map(([k, v]) => `${esc(k)}${v === 'sim' ? '' : ' ' + esc(v)}`).join(', ')}` : 'Os anúncios não detalham recursos'}</div></div>
       </div>
 
-      <div class="cmp-grade">${todos.map((p) => `<div class="card cmp ${p.sua ? 'cmp-sua' : ''}">
+      <h2>Lado a lado</h2>
+      <div class="cmp-grade">${[...todos].sort((a, b) => posDe(a).pos - posDe(b).pos).map((p) => `<div class="card cmp ${p.sua ? 'cmp-sua' : ''} ${posDe(p).pos === 0 ? 'cmp-lider' : ''}">
+        ${medalha(p)}
         ${img(p.imagem)}
         <div class="cmp-marca">${esc(Marca(p.marca) || '—')}</div>
         <div class="cmp-nome" title="${esc(p.nome)}">${esc(p.nome)}</div>
@@ -91,6 +155,13 @@
         <p class="sub pequeno">Roda a comparação lado a lado nas ${d.marcasEncontradas > 4 ? 'lojas' : 'lojas'} da categoria.</p>
         <a class="botao" href="#/buscar/${encodeURIComponent(vivo)}">⚖️ Comparar ao vivo</a>
       </div>`;
+    app.querySelectorAll('[data-prio]').forEach((b) => b.addEventListener('click', () => {
+      prio = b.dataset.prio;
+      try { localStorage.setItem('mizan:prioridade', prio); } catch {}
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+    }));
+    };
+    render();
   }
 
   window.MizanComparar = { tela };

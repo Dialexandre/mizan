@@ -62,6 +62,12 @@
     if (modeloFaltando) r = Math.min(r, 0.45);
     // acessório (capa, película, cabo "para Tune 520BT"…) não compete com o produto, a menos que você peça acessório
     if (ehAcessorio(nome) && !ehAcessorio(termo)) r = Math.min(r, 0.5);
+    // complemento: "Bolo PARA air fryer", "Forma PARA air fryer" — o que você buscou só aparece depois de "para"
+    const iPara = n.search(/(^|\s)(para|p\/)\s/);
+    if (iPara > 2 && !/(^|\s)para\s/.test(` ${norm(termo)} `)) {
+      const posicoes = q.map((t) => { const tl = t.replace(/[^a-z0-9]/g, ''); const m = n.match(new RegExp(`(^|\\s)${tl}`)); return m ? m.index : -1; }).filter((i) => i >= 0);
+      if (posicoes.length && posicoes.every((i) => i > iPara)) r = Math.min(r, 0.5);
+    }
     return r;
   }
 
@@ -202,6 +208,79 @@
     return { nivel: 'desconhecida', rotulo: '⚠ Desconhecida', ok: false, dica: `Loja pouco conhecida: confira no Reclame Aqui antes.`, reclameAqui: `https://www.reclameaqui.com.br/busca/?q=${encodeURIComponent(loja)}` };
   }
 
+  // "no Mercado Livre", "na Amazon": preposição certa para cada loja
+  const LOJAS_MASCULINAS = /^(mercado livre|carrefour|o boticario|boticario|zoom|google shopping|extra|ponto|pao de acucar|atacadao|ri happy|webcontinental|kabum)/;
+  const prep = (loja) => (LOJAS_MASCULINAS.test(norm(loja)) ? 'no' : 'na');
+
+  // aviso flutuante (some sozinho)
+  function aviso(html) {
+    let box = document.getElementById('avisos');
+    if (!box) { box = document.createElement('div'); box.id = 'avisos'; document.body.appendChild(box); }
+    const el = document.createElement('div');
+    el.className = 'aviso-toast';
+    el.innerHTML = html;
+    box.appendChild(el);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => el.classList.add('saindo'), 3800);
+    setTimeout(() => el.remove(), 4300);
+  }
+
+  // ---------- 🧠 entender o pedido: orçamento, requisitos e prioridade ----------
+  // "fone bluetooth até 300 reais com cancelamento de ruído, mais bem avaliado" →
+  // { termo: "fone bluetooth", precoMax: 300, requisitos: [ANC], ordem: 'nota' }
+  const REQUISITOS = [
+    [/\b(com\s+)?(cancelamento (ativo )?de ruido|anc|noise cancel\w*)\b/, 'Cancelamento de ruído', 'sim', 'cancelamento de ruído'],
+    [/\bbivolt\b/, 'Voltagem', 'bivolt', 'bivolt'],
+    [/\b(110|127)\s*v\b/, 'Voltagem', '127V', '127V'],
+    [/\b220\s*v\b/, 'Voltagem', '220V', '220V'],
+    [/\b(a|à) prova d.?agua|resistente a agua|\bipx?\d\b/, 'Resistência à água', null, 'resistente à água'],
+    [/\bmultipont\w*\b/, 'Multiponto', 'sim', 'multiponto'],
+    [/\b(com\s+)?5g\b/, '5G', 'sim', '5G'],
+  ];
+  function numeroBR(s, mil) {
+    let n = Number(String(s).replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+    if (mil) n *= 1000;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  function entenderPedido(entrada) {
+    let t = ` ${norm(entrada)} `;
+    const out = { precoMin: null, precoMax: null, requisitos: [], ordem: null, entendido: [] };
+    const moeda = String.raw`(?:r\$\s*)?([\d.,]+)\s*(mil|k)?\s*(?:reais|r\$)?`;
+    let m;
+    if ((m = t.match(new RegExp(String.raw`\bentre\s+${moeda}\s+e\s+${moeda}`)))) {
+      out.precoMin = numeroBR(m[1], m[2] || m[4]); out.precoMax = numeroBR(m[3], m[4]); t = t.replace(m[0], ' ');
+    }
+    if ((m = t.match(new RegExp(String.raw`\b(ate|abaixo de|menos de|no maximo|max(imo)?|por ate|custando ate)\s+${moeda}`)))) {
+      out.precoMax = numeroBR(m[3], m[4]); t = t.replace(m[0], ' ');
+    }
+    if ((m = t.match(new RegExp(String.raw`\b(acima de|mais de|a partir de|minimo( de)?)\s+${moeda}`)))) {
+      out.precoMin = numeroBR(m[3], m[4]); t = t.replace(m[0], ' ');
+    }
+    for (const [re, attr, valor, rotulo] of REQUISITOS) {
+      if (re.test(t)) { out.requisitos.push({ attr, valor, rotulo }); t = t.replace(re, ' '); }
+    }
+    if (/\b(mais barat[oa]s?|menor preco|economic[oa])\b/.test(t)) { out.ordem = 'preco'; t = t.replace(/\b(o |a )?(mais barat[oa]s?|menor preco|economic[oa])\b/, ' '); }
+    if (/\b(melhor(es)? avaliad[oa]s?|mais bem avaliad[oa]s?|bem avaliad[oa]s?)\b/.test(t)) { out.ordem = 'nota'; t = t.replace(/\b(o |a )?(melhor(es)? avaliad[oa]s?|mais bem avaliad[oa]s?|bem avaliad[oa]s?)\b/, ' '); }
+    if (/\bcusto[- ]beneficio\b/.test(t)) { out.ordem = 'custo'; t = t.replace(/\b(melhor |o |de )?custo[- ]beneficio\b/, ' '); }
+    // palavras de conversa que atrapalham a busca nas lojas
+    t = t.replace(/\b(quero|queria|preciso( de)?|procuro|busco|estou procurando|me (indica|recomenda)|qual( e| o)?( melhor)?|um|uma|uns|umas|bom|boa|pra mim|para mim|por favor|reais|com|que|seja)\b/g, ' ');
+    out.termo = t.replace(/[?!.,;]+/g, ' ').replace(/\s+/g, ' ').trim() || norm(entrada);
+    if (out.precoMax && out.precoMin) out.entendido.push(`entre ${brl(out.precoMin)} e ${brl(out.precoMax)}`);
+    else if (out.precoMax) out.entendido.push(`até ${brl(out.precoMax)}`);
+    else if (out.precoMin) out.entendido.push(`a partir de ${brl(out.precoMin)}`);
+    for (const r of out.requisitos) out.entendido.push(r.rotulo);
+    if (out.ordem) out.entendido.push({ preco: 'o mais barato', nota: 'o mais bem avaliado', custo: 'o melhor custo-benefício' }[out.ordem]);
+    return out;
+  }
+  // a oferta atende ao pedido? (orçamento + requisitos lidos do anúncio)
+  function atende(i, pedido) {
+    if (!pedido) return true;
+    if (pedido.precoMax && i.preco > pedido.precoMax) return false;
+    if (pedido.precoMin && i.preco < pedido.precoMin) return false;
+    const a = atributos(i.nome);
+    return pedido.requisitos.every((r) => a[r.attr] && (!r.valor || a[r.attr] === r.valor || (r.attr === 'Voltagem' && a.Voltagem === 'bivolt')));
+  }
+
   // ---------- identidade visual das lojas: logotipo, estrelas, perfil ----------
   const DOMINIOS = {
     'amazon': 'amazon.com.br', 'mercado livre': 'mercadolivre.com.br', 'americanas': 'americanas.com.br', 'magalu': 'magazineluiza.com.br',
@@ -269,8 +348,10 @@
     estado?.fontes?.forEach((f) => f.close());
     clearInterval(estado?.relogio);
     const modo = entrada.includes('+') ? 'combo' : entrada.includes(',') ? 'similares' : 'unico';
-    const partes = entrada.split(modo === 'combo' ? '+' : ',').map((s) => s.trim()).filter(Boolean).slice(0, 6);
-    estado = { container, entrada, modo, visao, partes: partes.map(novaParte), fontes: [], ordem: 'relevancia', soCorresponde: true, soConfiaveis: true, lojasStatus: null, salvo: false, cats: opcoes.cats || [], todas: !!opcoes.todas, t0: Date.now() };
+    // 🧠 busca única: entende orçamento, requisitos e prioridade escritos em linguagem natural
+    const pedido = modo === 'unico' ? entenderPedido(entrada) : null;
+    const partes = (pedido ? [pedido.termo] : entrada.split(modo === 'combo' ? '+' : ',')).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+    estado = { container, entrada, modo, visao, partes: partes.map(novaParte), fontes: [], ordem: 'relevancia', soCorresponde: true, soConfiaveis: true, lojasStatus: null, salvo: false, cats: opcoes.cats || [], todas: !!opcoes.todas, t0: Date.now(), pedido: pedido?.entendido.length ? pedido : null };
     container.innerHTML = '<div class="card sub">Verificando se o Mizan está ligado no seu PC…</div>';
     servidorLigado().then((st) => {
       if (!st) return desligado(container, entrada);
@@ -304,6 +385,14 @@
       for (const it of r.itens || []) {
         parte.itens.push(prepararItem(it, r, parte.termo));
       }
+      // ⚡ ao vivo: avisa quando uma loja que acabou de responder baixa o melhor preço
+      {
+        // compara com o MENOR preço já anunciado (o melhor pode oscilar enquanto as lojas chegam)
+        const m = melhorDaParte(parte).melhor;
+        const ant = parte.menorAnunciado;
+        if (m && ant != null && m.preco < ant - 0.5 && estado.modo === 'unico') aviso(`💡 Achei mais barato: <b>${brl(m.preco)}</b> ${prep(m.loja)} ${esc(m.loja)} <span class="sub">(antes ${brl(ant)})</span>`);
+        if (m) parte.menorAnunciado = Math.min(ant ?? Infinity, m.preco);
+      }
       desenhar();
     });
     const terminar = () => {
@@ -330,18 +419,47 @@
     const item = { ...it, loja: canonLoja(it.lojaReal || r.loja), fonte: it.lojaReal ? r.loja : null, lojaId: r.id, rel: relevancia(it.nome, termo), verificadoEm: r.verificadoEm,
       curada: r.curada && !it.lojaReal, oficialLoja: r.oficial };
     if (it.usado) item.rel = Math.min(item.rel, 0.5); // usado/recondicionado não compete com novo
+    // categoria diferente da busca (alimento numa busca de eletro, roupa numa de pelúcia) não compete
+    const catsBusca = estado?.partes?.find((p) => p.termo === termo)?.categorias?.map((c) => c.id) || [];
+    if (catsBusca.length && it.cats?.length) {
+      const IRMAS = { beleza: ['saude'], saude: ['beleza'], eletro: ['casa', 'eletronicos'], casa: ['eletro', 'moveis'], esporte: ['moda'], moda: ['esporte'], eletronicos: ['eletro', 'escritorio'], moveis: ['casa'], ferramentas: ['casa'], escritorio: ['eletronicos'] };
+      const ok = new Set(catsBusca.flatMap((c) => [c, ...(IRMAS[c] || [])]));
+      // vale a categoria PRINCIPAL do item ("bolo para air fryer" é mercado antes de ser eletro)
+      if (!ok.has(it.cats[0])) item.rel = Math.min(item.rel, 0.4);
+    }
+    // loja ESPECIALIZADA fora da categoria da busca (mercado/brinquedos numa busca de air fryer) não compete;
+    // lojas gerais e comparadores valem para tudo
+    if (catsBusca.length && r.lojaCats?.length && !r.lojaCats.includes('geral') && !r.comparador) {
+      const IRMAS2 = { beleza: ['saude'], saude: ['beleza'], eletro: ['casa', 'eletronicos'], casa: ['eletro', 'moveis'], esporte: ['moda'], moda: ['esporte'], eletronicos: ['eletro', 'escritorio'], moveis: ['casa'], ferramentas: ['casa'], escritorio: ['eletronicos'] };
+      const ok2 = new Set(catsBusca.flatMap((c) => [c, ...(IRMAS2[c] || [])]));
+      if (!r.lojaCats.some((c) => ok2.has(c))) item.rel = Math.min(item.rel, 0.4);
+    }
     item.conf = confianca(item);
     return item;
   }
 
-  function melhorDaParte(parte) {
+  // pontuação de avaliação: nota × confiança no número de avaliações (4,9 com 3 votos < 4,7 com 800)
+  const forcaNota = (i) => (i.nota ? (i.nota / 5) * Math.min(1, Math.log10(1 + (i.avaliacoes || 0)) / 3) : 0);
+
+  function melhorDaParte(parte, pedido = estado?.pedido) {
     const ok = parte.itens.filter((i) => i.rel >= 0.75 && i.preco != null && i.conf.ok);
     const suspeito = detectorSuspeito(ok);
     const validos = ok.filter((i) => !suspeito(i)); // fora os suspeitos
     const med = mediana(validos.map((i) => i.preco));
-    const melhor = [...validos].sort((a, b) => a.preco - b.preco)[0] || null;
+    // o que você pediu (orçamento, requisitos): usa só quem atende; se ninguém atende, avisa e mostra o mais próximo
+    const temPedido = !!(pedido && (pedido.precoMax || pedido.precoMin || pedido.requisitos?.length));
+    const atendem = temPedido ? validos.filter((i) => atende(i, pedido)) : validos;
+    const base = atendem.length ? atendem : validos;
+    const porPreco = [...base].sort((a, b) => a.preco - b.preco);
+    const maisBarato = porPreco[0] || null;
+    const comNota = base.filter((i) => i.nota && (i.avaliacoes || 0) >= 5);
+    const maisAvaliado = [...comNota].sort((a, b) => forcaNota(b) - forcaNota(a))[0] || null;
+    const custo = (i) => forcaNota(i) * 0.6 + (maisBarato ? (maisBarato.preco / i.preco) : 0) * 0.4;
+    const ordem = pedido?.ordem;
+    const melhor = ordem === 'nota' ? (maisAvaliado || maisBarato) : ordem === 'custo' ? ([...base].sort((a, b) => custo(b) - custo(a))[0] || null) : maisBarato;
     return { melhor, med, ofertas: validos, lojas: [...new Set(validos.map((i) => i.loja))], suspeitos: ok.length - validos.length,
-      desconhecidas: parte.itens.filter((i) => i.rel >= 0.75 && i.preco != null && !i.conf.ok).length };
+      desconhecidas: parte.itens.filter((i) => i.rel >= 0.75 && i.preco != null && !i.conf.ok).length,
+      maisBarato, maisAvaliado, atendem: atendem.length, foraDoPedido: temPedido && !atendem.length && validos.length > 0, temPedido };
   }
 
   async function salvarNoHistorico() {
@@ -407,7 +525,9 @@
   }
 
   function gruposDaParte(parte) {
-    const itens = estado.soConfiaveis ? parte.itens.filter((i) => i.conf.ok) : parte.itens;
+    let itens = estado.soConfiaveis ? parte.itens.filter((i) => i.conf.ok) : parte.itens;
+    // respeita o pedido (orçamento/requisitos) quando há ofertas que atendem
+    if (estado.pedido) { const at = itens.filter((i) => atende(i, estado.pedido)); if (at.length) itens = at; }
     let gs = agrupar(itens, parte.termo);
     const corresp = gs.filter((g) => g.rel >= 0.75);
     const corresp_ = itens.filter((i) => i.rel >= 0.75);
@@ -506,6 +626,47 @@
   // ---------- ⚡ visão RÁPIDA: tem? preço bom? pode comprar? ----------
   const dataBR = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '');
 
+  // 🧠 resposta em linguagem natural, montada só com os dados reais desta busca
+  const nomeCurto = (n) => String(n).replace(/\s*[,|(–-]\s.*$/, '').split(/\s+/).slice(0, 7).join(' ');
+  function respostaMizan(parte) {
+    const r = melhorDaParte(parte);
+    const { melhor, med, maisBarato, maisAvaliado, ofertas, lojas } = r;
+    const pedido = estado.pedido;
+    // a resposta é escrita direto no idioma escolhido (PT/EN/ES)
+    const lg = window.MizanIdioma?.lang || 'pt';
+    const L = (pt, en, es) => ({ pt, en, es })[lg] ?? pt;
+    const nota = (x) => (+x).toFixed(1).replace('.', lg === 'en' ? '.' : ',');
+    const n = (x) => x.toLocaleString(lg === 'en' ? 'en-US' : 'pt-BR');
+    const entendi = pedido ? `<div class="entendi sem-traducao">🧠 ${L('Entendi', 'Understood', 'Entendí')}: ${pedido.entendido.map((e) => `<span class="pilula">${esc(e)}</span>`).join(' ')}</div>` : '';
+    if (!melhor) return entendi;
+    const frases = [];
+    const eco = med && med > melhor.preco ? Math.round((1 - melhor.preco / med) * 100) : 0;
+    const motivoLoja = melhor.conf.nivel === 'oficial' ? L('loja oficial da marca', 'the brand’s official store', 'la tienda oficial de la marca') : L('loja conhecida, com nota fiscal e garantia', 'a known store, with invoice and warranty', 'una tienda conocida, con factura y garantía');
+    const notaTxt = melhor.nota && melhor.avaliacoes ? L(`, com ★ ${nota(melhor.nota)} de ${n(melhor.avaliacoes)} compradores`, `, rated ★ ${nota(melhor.nota)} by ${n(melhor.avaliacoes)} buyers`, `, con ★ ${nota(melhor.nota)} de ${n(melhor.avaliacoes)} compradores`) : '';
+    const porque = pedido?.ordem === 'nota' ? L('é o mais bem avaliado', 'it’s the best rated', 'es el mejor valorado') : pedido?.ordem === 'custo' ? L('tem o melhor equilíbrio entre preço e avaliação', 'it has the best balance of price and rating', 'tiene el mejor equilibrio entre precio y valoración') : L('é o menor preço em loja confiável', 'it’s the lowest price in a trusted store', 'es el precio más bajo en tienda confiable');
+    const abaixo = eco >= 5 ? L(` (${eco}% abaixo do preço típico de ${brl(med)})`, ` (${eco}% below the typical ${brl(med)})`, ` (${eco}% por debajo del típico de ${brl(med)})`) : '';
+    frases.push(L(`Minha recomendação: <b>${esc(nomeCurto(melhor.nome))}</b> ${prep(melhor.loja)} <b>${esc(melhor.loja)}</b> por <b>${brl(melhor.preco)}</b>. Ele ${porque}${abaixo}, em ${motivoLoja}${notaTxt}.`,
+      `My pick: <b>${esc(nomeCurto(melhor.nome))}</b> at <b>${esc(melhor.loja)}</b> for <b>${brl(melhor.preco)}</b>. ${porque[0].toUpperCase() + porque.slice(1)}${abaixo}, at ${motivoLoja}${notaTxt}.`,
+      `Mi recomendación: <b>${esc(nomeCurto(melhor.nome))}</b> en <b>${esc(melhor.loja)}</b> por <b>${brl(melhor.preco)}</b>. ${porque[0].toUpperCase() + porque.slice(1)}${abaixo}, en ${motivoLoja}${notaTxt}.`));
+    const pedidoTxt = pedido ? pedido.entendido.filter((e) => !/^o (mais|melhor)/.test(e)).join(', ') : '';
+    if (r.temPedido && !r.foraDoPedido) frases.push(L(`Atende ao que você pediu (${pedidoTxt || 'sua prioridade'}): ${r.atendem} oferta${r.atendem > 1 ? 's atendem' : ' atende'}.`,
+      `It matches what you asked for (${pedidoTxt || 'your priority'}): ${r.atendem} matching offer${r.atendem > 1 ? 's' : ''}.`, `Cumple lo que pediste (${pedidoTxt || 'tu prioridad'}): ${r.atendem} oferta${r.atendem > 1 ? 's cumplen' : ' cumple'}.`));
+    if (r.foraDoPedido) frases.push(L(`⚠ Nenhum anúncio confiável confirma tudo o que você pediu (${pedidoTxt}). Mostro o mais próximo: confira na página da loja ou ajuste o orçamento/requisitos.`,
+      `⚠ No trusted listing confirms everything you asked for (${pedidoTxt}). Showing the closest one: check the store page or adjust the budget/requirements.`, `⚠ Ningún anuncio confiable confirma todo lo que pediste (${pedidoTxt}). Muestro el más cercano: revisa la página de la tienda o ajusta el presupuesto/requisitos.`));
+    if (maisAvaliado && maisAvaliado !== melhor && maisAvaliado.preco - melhor.preco < melhor.preco * 0.5) {
+      const amais = maisAvaliado.preco > melhor.preco ? L(`, ${brl(maisAvaliado.preco - melhor.preco)} a mais`, `, ${brl(maisAvaliado.preco - melhor.preco)} more`, `, ${brl(maisAvaliado.preco - melhor.preco)} más`) : '';
+      frases.push(L(`Se preferir o mais bem avaliado: <b>${esc(nomeCurto(maisAvaliado.nome))}</b> ${prep(maisAvaliado.loja)} ${esc(maisAvaliado.loja)} por ${brl(maisAvaliado.preco)} (★ ${nota(maisAvaliado.nota)}, ${n(maisAvaliado.avaliacoes)} avaliações${amais}).`,
+        `If you prefer the best rated: <b>${esc(nomeCurto(maisAvaliado.nome))}</b> at ${esc(maisAvaliado.loja)} for ${brl(maisAvaliado.preco)} (★ ${nota(maisAvaliado.nota)}, ${n(maisAvaliado.avaliacoes)} reviews${amais}).`,
+        `Si prefieres el mejor valorado: <b>${esc(nomeCurto(maisAvaliado.nome))}</b> en ${esc(maisAvaliado.loja)} por ${brl(maisAvaliado.preco)} (★ ${nota(maisAvaliado.nota)}, ${n(maisAvaliado.avaliacoes)} reseñas${amais}).`));
+    }
+    if (maisBarato && maisBarato !== melhor) frases.push(L(`O mais barato é <b>${esc(nomeCurto(maisBarato.nome))}</b> ${prep(maisBarato.loja)} ${esc(maisBarato.loja)} por ${brl(maisBarato.preco)}.`,
+      `The cheapest is <b>${esc(nomeCurto(maisBarato.nome))}</b> at ${esc(maisBarato.loja)} for ${brl(maisBarato.preco)}.`, `El más barato es <b>${esc(nomeCurto(maisBarato.nome))}</b> en ${esc(maisBarato.loja)} por ${brl(maisBarato.preco)}.`));
+    const volts = new Set(ofertas.map((o) => voltagem(o.nome)).filter((v) => v && v !== 'bivolt'));
+    if (volts.size > 1) frases.push(L('⚡ Atenção à voltagem: há versões 127V e 220V entre as ofertas.', '⚡ Mind the voltage: there are 127V and 220V versions among the offers.', '⚡ Atención al voltaje: hay versiones de 127V y 220V.'));
+    if (lojas.length >= 3 && !r.temPedido) frases.push(L(`Comparei ${ofertas.length} ofertas em ${lojas.length} lojas confiáveis.`, `I compared ${ofertas.length} offers across ${lojas.length} trusted stores.`, `Comparé ${ofertas.length} ofertas en ${lojas.length} tiendas confiables.`));
+    return `${entendi}<div class="resposta-mizan sem-traducao"><div class="rm-titulo">🧠 ${L('Resposta do Mizan', 'Mizan’s answer', 'Respuesta de Mizan')}</div><p>${frases.join(' ')}</p></div>`;
+  }
+
   function vereditoRapido(parte) {
     const { melhor, med, ofertas, lojas, desconhecidas, suspeitos } = melhorDaParte(parte);
     const carregando = !parte.fim;
@@ -543,6 +704,7 @@
       ? `<div class="card correcao">✏️ Não achei <b>“${esc(parte.termo)}”</b> em loja confiável. Você quis dizer:
           <div class="chips" style="margin-top:8px">${parte.correcoes.map((c) => `<a class="chip" href="#/buscar/${encodeURIComponent(c)}">${esc(c)}</a>`).join('')}</div></div>` : '';
     return `<div class="veredito-rapido">
+      ${respostaMizan(parte)}
       <div class="respostas">${tem}${preco}${pode}</div>${correcoes}
       ${melhor ? `<div class="card escolha">
         <div class="escolha-foto">${melhor.imagem ? `<img class="escolha-img" src="${esc(melhor.imagem)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : '<div class="escolha-img semimg">📦</div>'}</div>
@@ -565,7 +727,7 @@
             </div>
           </div>
           <div class="escolha-acoes">
-            <a class="botao grande" target="_blank" rel="noopener" href="${esc(melhor.url)}">Comprar na ${esc(melhor.loja)} ↗</a>
+            <a class="botao grande" target="_blank" rel="noopener" href="${esc(melhor.url)}">Comprar ${prep(melhor.loja)} ${esc(melhor.loja)} ↗</a>
             <a class="botao secundario grande" href="#/similares/${encodeURIComponent(parte.termo)}" title="alternativas de outras marcas no mesmo nicho e faixa de preço">🔀 Comparar com outras marcas</a>
           </div>
           ${alternativas.length ? `<div class="alternativas"><div class="sub pequeno">Outras opções confiáveis</div>
@@ -735,7 +897,7 @@
     if (modo === 'unico') {
       html += rapida
         ? vereditoRapido(partes[0]) + `<details class="fontes"><summary class="pequeno sub">Lojas consultadas</summary>${statusLojas(partes[0])}</details>`
-        : resumoUnico(partes[0]) + graficoLojas(partes[0]) + controles + blocoParte(partes[0], 0, false);
+        : respostaMizan(partes[0]) + resumoUnico(partes[0]) + graficoLojas(partes[0]) + controles + blocoParte(partes[0], 0, false);
     } else if (modo === 'similares') {
       html += rapida
         ? `${tabelaSimilares()}`

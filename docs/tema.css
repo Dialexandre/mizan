@@ -163,6 +163,55 @@ button.secundario:hover, .botao.secundario:hover { background: var(--card-2); bo
 .cmp-loja { display: flex; align-items: center; gap: 8px; font-size: .85rem; font-weight: 600; }
 .cmp-loja a { margin-left: auto; font-weight: 500; }
 
+/* ---------- 🧠 resposta do Mizan e "entendi" ---------- */
+.entendi { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .88rem; margin: 10px 0 8px; color: var(--sub); }
+.resposta-mizan { position: relative; margin: 10px 0 14px; padding: 16px 18px 16px 20px; border-radius: var(--raio); border: 1px solid color-mix(in srgb, var(--acento) 30%, var(--linha));
+  background: linear-gradient(135deg, var(--acento-suave), var(--card) 65%); box-shadow: var(--sombra); animation: surgir .35s ease both; }
+.resposta-mizan::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: var(--acento); }
+.rm-titulo { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--acento); margin-bottom: 6px; }
+.resposta-mizan p { margin: 0; line-height: 1.6; font-size: .98rem; }
+
+/* ---------- ⚡ avisos ao vivo ---------- */
+#avisos { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; display: grid; gap: 8px; pointer-events: none; width: min(460px, calc(100vw - 32px)); }
+.aviso-toast { background: var(--txt); color: var(--card); padding: 11px 16px; border-radius: 12px; box-shadow: var(--sombra-forte); font-size: .92rem; animation: entrarToast .3s ease both; }
+.aviso-toast .sub { color: color-mix(in srgb, var(--card) 70%, transparent); }
+.aviso-toast.saindo { animation: sairToast .4s ease both; }
+@keyframes entrarToast { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes sairToast { to { opacity: 0; transform: translateY(8px); } }
+@keyframes surgir { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 🏆 campeão e placar ---------- */
+.campeao { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; padding: 20px; margin: 14px 0; box-shadow: 0 0 0 2px color-mix(in srgb, var(--estrela) 60%, transparent), var(--sombra-forte);
+  background: radial-gradient(600px 200px at 100% 0%, color-mix(in srgb, var(--estrela) 16%, transparent), transparent 70%), var(--card); animation: surgir .4s ease both; }
+.campeao-foto .cmp-img { height: 200px; margin: 0; }
+.campeao-nome { margin: 6px 0 8px; font-size: 1.3rem; }
+.campeao-linha { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.campeao-pts { font-size: 2.6rem; font-weight: 900; letter-spacing: -.03em; color: var(--acento); }
+.campeao-pts small { font-size: 1rem; color: var(--sub); font-weight: 700; }
+.prioridades { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+.prioridades .chip { font-weight: 600; }
+.placar { display: grid; gap: 8px; }
+.placar-linha { display: grid; grid-template-columns: 40px minmax(120px, 200px) minmax(0, 1fr) 70px; gap: 12px; align-items: center; background: var(--card);
+  border: 1px solid var(--linha); border-radius: 14px; padding: 10px 14px; box-shadow: var(--sombra); animation: surgir .35s ease both; }
+.placar-linha:nth-child(2) { animation-delay: .05s; } .placar-linha:nth-child(3) { animation-delay: .1s; } .placar-linha:nth-child(4) { animation-delay: .15s; } .placar-linha:nth-child(5) { animation-delay: .2s; }
+.placar-linha.lider { border-color: color-mix(in srgb, var(--estrela) 60%, var(--linha)); background: linear-gradient(90deg, color-mix(in srgb, var(--estrela) 12%, var(--card)), var(--card)); }
+.medalha { font-size: 1.5rem; text-align: center; font-weight: 800; color: var(--sub); }
+.placar-nome { display: flex; flex-direction: column; min-width: 0; }
+.placar-nome small { color: var(--sub); }
+.placar-barras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mini-barra { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; font-size: .72rem; color: var(--sub); }
+.mini-barra i { grid-column: 1 / -1; height: 7px; background: var(--card-2); border: 1px solid var(--linha); border-radius: 99px; overflow: hidden; }
+.mini-barra i b { display: block; height: 100%; background: linear-gradient(90deg, var(--acento), color-mix(in srgb, var(--acento) 60%, #fff)); border-radius: 99px; transition: width .5s ease; }
+.mini-barra em { font-style: normal; font-weight: 700; color: var(--txt); grid-row: 1; grid-column: 2; }
+.placar-total { text-align: right; }
+.placar-total b { font-size: 1.5rem; font-weight: 900; }
+.placar-total small { color: var(--sub); margin-left: 2px; }
+.cmp { position: relative; animation: surgir .4s ease both; }
+.cmp-placar { position: absolute; top: 10px; left: 10px; z-index: 2; display: flex; align-items: baseline; gap: 3px; background: var(--card); border: 1px solid var(--linha); border-radius: 999px; padding: 3px 10px 3px 6px; box-shadow: var(--sombra); }
+.cmp-placar .medalha { font-size: 1.05rem; }
+.cmp-placar .pts { font-size: 1rem; }
+.cmp-lider { box-shadow: 0 0 0 2px color-mix(in srgb, var(--estrela) 70%, transparent), var(--sombra-forte); }
+
 /* ---------- tabelas ---------- */
 .tabela-wrap { border-radius: var(--raio); box-shadow: var(--sombra); }
 thead th { background: var(--card-2); color: var(--sub); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: .72rem; }
@@ -186,4 +235,9 @@ thead th { background: var(--card-2); color: var(--sub); font-weight: 700; text-
   .boas-vindas { padding: 20px; }
   .boas-vindas h1 { font-size: 1.5rem; }
   .marca .marca-txt .lema { display: none; }
+  .campeao { grid-template-columns: 1fr; padding: 14px; }
+  .campeao-foto .cmp-img { height: 170px; }
+  .campeao-pts { font-size: 2.1rem; }
+  .placar-linha { grid-template-columns: 34px minmax(0, 1fr) 56px; }
+  .placar-barras { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
