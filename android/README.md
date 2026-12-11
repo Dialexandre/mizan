@@ -1,3 +1,7 @@
+# Mizan 0.14.1-beta — camelinho e texto de desejos
+
+Frase acima, camelinho original visível e descrição abaixo, em uma coluna. Revisão em mobile/UX-REVIEW-0.14.1.md.
+
 # Mizan 0.14.0-beta — produtos mesmo sem promoção
 
 Catálogo distingue preço regular, referência e preço ausente; busca ampla diversifica modelos e preserva os produtos antes dos filtros. Desejos recebe título e frase simples, com cabeçalho em linha própria. Revisão em mobile/UX-REVIEW-0.14.0.md.
