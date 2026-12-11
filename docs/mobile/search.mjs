@@ -1,3 +1,5 @@
+import {reportedPrice,purchasablePrice} from './offer-price.mjs';
+import {diversifyPhoneOffers} from './phone-models.mjs';
 import { productMatches, productText, describeIntent } from './product-match.mjs';
 const normalize=(s)=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const BEAUTY=['Beauty of Joseon','Anua','SKIN1004','COSRX','Round Lab','Medicube','Davines OI Oil 135ml','Davines OI Shampoo 280ml','Davines MOMO Shampoo 250ml','Kérastase Elixir Ultime 75ml','Kérastase Nutritive','Redken Acidic Bonding Concentrate','Wella Professionals Fusion','Truss Uso Obrigatório','Olaplex No.3','Joico K-Pak','La Roche-Posay Anthelios','CeraVe hidratante','Bioderma Sensibio','Dior Sauvage','Lancôme La Vie Est Belle','Shiseido protetor solar'];
@@ -12,7 +14,8 @@ export function suggestions(query,history=[],lang='pt'){
 }
 export function rankOffers(items,query,{includeUsed=false}={}){
  const seen=new Set();
- return items.filter(i=>{if(!safeHttps(i.url)||!Number.isFinite(Number(i.preco))||Number(i.preco)<=0)return false;if(!includeUsed&&i.usado&&!/usado|usada|recondicionado|seminovo|refurbished/i.test(query))return false;if(describeIntent(query).used&&/\b(excelente|otimo estado|como novo)\b/.test(productText(query))&&i.condition?.grade!=='excellent'&&!/\b(excelente|otimo estado|como novo)\b/.test(productText(i.nome)))return false;if(!productMatches(i.nome+(['used','refurbished'].includes(i.condition?.type)?' usado':''),query,{includeUsed}))return false;const key=[i.url,i.sku||'',i.sellerId||'',normalize(i.nome)].join('|');if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>Number(safeHttps(b.imagem))-Number(safeHttps(a.imagem))||a.preco-b.preco).slice(0,60);
+ const ranked=items.filter(i=>{if(!safeHttps(i.url)||reportedPrice(i)===null&&i.priceKind!=='not_reported')return false;if(!includeUsed&&i.usado&&!/usado|usada|recondicionado|seminovo|refurbished/i.test(query))return false;if(describeIntent(query).used&&/\b(excelente|otimo estado|como novo)\b/.test(productText(query))&&i.condition?.grade!=='excellent'&&!/\b(excelente|otimo estado|como novo)\b/.test(productText(i.nome)))return false;if(!productMatches(i.nome+(['used','refurbished'].includes(i.condition?.type)?' usado':''),query,{includeUsed}))return false;const key=[i.url,i.sku||'',i.sellerId||'',normalize(i.nome)].join('|');if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>Number(purchasablePrice(b)!==null)-Number(purchasablePrice(a)!==null)||Number(safeHttps(b.imagem))-Number(safeHttps(a.imagem))||(reportedPrice(a)??Infinity)-(reportedPrice(b)??Infinity));
+ return diversifyPhoneOffers(ranked,query);
 }
 export function catalogueQuery(query,lang='pt'){
  let q=String(query||'').trim().replace(/\b(power\s*ban[ck]+|powerbank|carregador port[aá]til|bateria externa|portable charger|external battery)\b/gi,'power bank');if(lang!=='en')return q;

@@ -165,13 +165,13 @@ public final class MainActivity extends ComponentActivity {
         Set<String> categories = categoriesFor(query, data.optJSONArray("cats"));
         for (int i=0;i<stores.length();i++) { JSONObject s=stores.getJSONObject(i); if (!s.isNull("api")) direct.add(s); }
         direct.sort(Comparator.comparingInt(s->{try{return relevant(s,categories)?0:1;}catch(Exception ignored){return 1;}}));
-        final boolean includeUsed=data.optBoolean("includeUsed");
+        final boolean includeUsed=data.optBoolean("includeUsed"),includeUnavailable=data.optBoolean("includeUnavailable",true);
         for (JSONObject s:direct) names.put(s.getString("nome"));
         SearchJob job = new SearchJob(id,query,reply,state.reserve(),direct.size()); searches.add(job);job.deadline=()->job.finish(true);ui.postDelayed(job.deadline,35000);
         JSONArray categoryMeta = new JSONArray(); JSONArray categoryRegistry=registry.optJSONArray("categories");
         if(categoryRegistry!=null)for(int i=0;i<categoryRegistry.length();i++){JSONObject c=categoryRegistry.getJSONObject(i);if(categories.contains(c.getString("id")))categoryMeta.put(new JSONObject().put("id",c.getString("id")).put("nome",c.getString("nome")).put("icone",c.getString("icone")));}
         respond(reply,id,"inicio",new JSONObject().put("termo",query).put("categorias",categoryMeta).put("lojas",names).put("totalLojas",stores.length()).put("pausadas",new JSONArray()).put("soAtalho",registry.getJSONArray("shortcuts")).put("catalogues",direct.size()).put("externalStores",stores.length()-direct.size()).put("prazoMs",35000));
-        for (JSONObject store:direct) job.tasks.add(searchHttp.submit(() -> { if(job.cancelled)return;JSONObject result = DirectStores.search(store,query,includeUsed); ui.post(() -> job.result(result)); }));
+        for (JSONObject store:direct) job.tasks.add(searchHttp.submit(() -> { if(job.cancelled)return;JSONObject result = DirectStores.search(store,query,includeUsed,includeUnavailable); ui.post(() -> job.result(result)); }));
         if (direct.isEmpty()) job.finish();
     }
     private Set<String> categoriesFor(String query, JSONArray forced) throws JSONException {

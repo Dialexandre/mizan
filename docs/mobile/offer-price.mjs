@@ -1,0 +1,4 @@
+export function reportedPrice(item){const price=Number(item.preco);return Number.isFinite(price)&&price>0?price:null;}
+export function purchasablePrice(item){return item.available!==false&&!['reference','not_reported'].includes(item.priceKind)?reportedPrice(item):null;}
+export function offerPriceLabel(item,lang,money){const price=reportedPrice(item),en=lang==='en';return price===null?(en?'Price not provided':'Preço não informado'):item.priceKind==='reference'||item.available===false?(en?'Reference: ':'Referência: ')+money(price):money(price);}
+export function availabilityLabel(item,lang='pt'){const en=lang==='en';return item.priceKind==='not_reported'?(en?'No purchase price provided by store':'Loja não informou preço para compra'):item.available===false||item.priceKind==='reference'?(en?'Purchase price unavailable · reference only':'Preço de compra indisponível · apenas referência'):en?'Price provided by store':'Preço informado pela loja';}

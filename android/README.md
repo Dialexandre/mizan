@@ -1,3 +1,7 @@
+# Mizan 0.14.0-beta — produtos mesmo sem promoção
+
+Catálogo distingue preço regular, referência e preço ausente; busca ampla diversifica modelos e preserva os produtos antes dos filtros. Desejos recebe título e frase simples, com cabeçalho em linha própria. Revisão em mobile/UX-REVIEW-0.14.0.md.
+
 # Mizan 0.13.1-beta — novos, usados e médias
 
 Filtros de condição visíveis sem abrir refinamentos e médias separadas com contagem de ofertas. Condição não informada fica em grupo próprio; como novo é usado. Revisão em mobile/UX-REVIEW-0.13.1.md.
