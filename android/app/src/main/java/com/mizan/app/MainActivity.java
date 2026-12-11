@@ -23,7 +23,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class MainActivity extends ComponentActivity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final ExecutorService http = Executors.newFixedThreadPool(4);
+    private final ExecutorService http = Executors.newFixedThreadPool(2);
+    private final ExecutorService searchHttp = Executors.newFixedThreadPool(4);
     private final ArrayDeque<BrowserTask> queue = new ArrayDeque<>();
     private final List<SearchJob> searches = new ArrayList<>();
     private WebView app, browser;
@@ -164,11 +165,11 @@ public final class MainActivity extends ComponentActivity {
         Set<String> categories = categoriesFor(query, data.optJSONArray("cats"));
         for (int i=0;i<stores.length();i++) { JSONObject s=stores.getJSONObject(i); if (!s.isNull("api") && (data.optBoolean("all") || relevant(s,categories))) direct.add(s); }
         for (JSONObject s:direct) names.put(s.getString("nome"));
-        SearchJob job = new SearchJob(id,query,reply,state.reserve(),direct.size()); searches.add(job);
+        SearchJob job = new SearchJob(id,query,reply,state.reserve(),direct.size()); searches.add(job);job.deadline=()->job.finish(true);ui.postDelayed(job.deadline,20000);
         JSONArray categoryMeta = new JSONArray(); JSONArray categoryRegistry=registry.optJSONArray("categories");
         if(categoryRegistry!=null)for(int i=0;i<categoryRegistry.length();i++){JSONObject c=categoryRegistry.getJSONObject(i);if(categories.contains(c.getString("id")))categoryMeta.put(new JSONObject().put("id",c.getString("id")).put("nome",c.getString("nome")).put("icone",c.getString("icone")));}
-        respond(reply,id,"inicio",new JSONObject().put("termo",query).put("categorias",categoryMeta).put("lojas",names).put("totalLojas",stores.length()).put("pausadas",new JSONArray()).put("soAtalho",registry.getJSONArray("shortcuts")).put("prazoMs",45000));
-        for (JSONObject store:direct) http.submit(() -> { JSONObject result = DirectStores.search(store,query); ui.post(() -> job.result(result)); });
+        respond(reply,id,"inicio",new JSONObject().put("termo",query).put("categorias",categoryMeta).put("lojas",names).put("totalLojas",stores.length()).put("pausadas",new JSONArray()).put("soAtalho",registry.getJSONArray("shortcuts")).put("prazoMs",20000));
+        for (JSONObject store:direct) job.tasks.add(searchHttp.submit(() -> { if(job.cancelled)return;JSONObject result = DirectStores.search(store,query); ui.post(() -> job.result(result)); }));
         if (direct.isEmpty()) job.finish();
     }
     private Set<String> categoriesFor(String query, JSONArray forced) throws JSONException {
@@ -228,11 +229,13 @@ public final class MainActivity extends ComponentActivity {
         nextBrowser();
     }
     private final class SearchJob {
-        final String id,query,ticket; final JavaScriptReplyProxy reply; final AtomicInteger remaining; final long started=System.currentTimeMillis(); int offers; boolean cancelled;
+        final String id,query,ticket; final JavaScriptReplyProxy reply; final AtomicInteger remaining; final long started=System.currentTimeMillis(); int offers; volatile boolean cancelled;final List<Future<?>> tasks=new ArrayList<>();Runnable deadline;
         SearchJob(String i,String q,JavaScriptReplyProxy r,String t,int total){id=i;query=q;reply=r;ticket=t;remaining=new AtomicInteger(total);}
         void result(JSONObject result){if(cancelled)return; offers+=result.optJSONArray("itens")==null?0:result.optJSONArray("itens").length();respond(reply,id,"loja",result);if(remaining.decrementAndGet()==0)finish();}
-        void finish(){if(cancelled)return; cancelled=true;if(offers==0)state.settle(ticket,false);try{respond(reply,id,"fim",new JSONObject().put("ms",System.currentTimeMillis()-started).put("ofertas",offers).put("ticket",ticket).put("wallet",state.wallet()));}catch(Exception ignored){} searches.remove(this);}
-        void cancel(){if(cancelled)return;cancelled=true;state.settle(ticket,false);searches.remove(this);if(current!=null&&current.job==this){current=null;if(timer!=null)ui.removeCallbacks(timer);browser.stopLoading();nextBrowser();}try{respond(reply,id,"fim",new JSONObject().put("cancelled",true).put("ofertas",offers));}catch(Exception ignored){}}
+        void finish(){finish(false);}
+        void finish(boolean timedOut){if(cancelled)return; cancelled=true;cleanup();if(offers==0)state.settle(ticket,false);try{respond(reply,id,"fim",new JSONObject().put("timedOut",timedOut).put("responded",tasks.size()-remaining.get()).put("ms",System.currentTimeMillis()-started).put("ofertas",offers).put("ticket",ticket).put("wallet",state.wallet()));}catch(Exception ignored){} searches.remove(this);}
+        void cleanup(){if(deadline!=null)ui.removeCallbacks(deadline);for(Future<?> task:tasks)if(!task.isDone())task.cancel(true);}
+        void cancel(){if(cancelled)return;cancelled=true;cleanup();state.settle(ticket,false);searches.remove(this);if(current!=null&&current.job==this){current=null;if(timer!=null)ui.removeCallbacks(timer);browser.stopLoading();nextBrowser();}try{respond(reply,id,"fim",new JSONObject().put("cancelled",true).put("ofertas",offers));}catch(Exception ignored){}}
     }
     private final class BrowserTask {final SearchJob job;final JSONObject store;BrowserTask(SearchJob j,JSONObject s){job=j;store=s;}}
     private void openExternal(Uri uri){try{startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}catch(ActivityNotFoundException ignored){}}
@@ -246,6 +249,6 @@ public final class MainActivity extends ComponentActivity {
     @Override protected void onStop(){foreground=false;if(locationLookup!=null)locationLookup.cancel();for(SearchJob j:new ArrayList<>(searches))j.cancel();queue.clear();if(browser!=null)browser.onPause();super.onStop();}
     @Override protected void onResume(){super.onResume();if(browser!=null)browser.onResume();}
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==12&&locationLookup!=null)locationLookup.permissionResult();}
-    @Override protected void onDestroy(){for(SearchJob j:new ArrayList<>(searches))j.cancel();http.shutdownNow();if(browser!=null)browser.destroy();if(app!=null)app.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){for(SearchJob j:new ArrayList<>(searches))j.cancel();http.shutdownNow();searchHttp.shutdownNow();if(browser!=null)browser.destroy();if(app!=null)app.destroy();super.onDestroy();}
     private void handleBack(){if(current!=null){finishBrowser(new JSONArray(),"skipped");return;}if(app!=null){app.evaluateJavascript("Boolean(window.MizanBack&&window.MizanBack())",value->{if(!"true".equals(value))finish();});return;}finish();}
 }

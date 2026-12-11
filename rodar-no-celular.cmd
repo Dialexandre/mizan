@@ -6,7 +6,15 @@ setlocal
 cd /d "%~dp0"
 set "ADB=%~dp0.tooling\android-sdk\platform-tools\adb.exe"
 for /d %%D in ("%~dp0.tooling\scrcpy\scrcpy-*") do set "SCRCPY=%%D\scrcpy.exe"
-set "APK=%~dp0output\mizan-android-beta.apk"
+set "APK=%~dp0android\app\build\outputs\apk\debug\app-debug.apk"
+if exist "%APK%" goto apk_pronto
+set "APK="
+for /f "delims=" %%A in ('dir /b /a-d /o-d "%~dp0output\mizan-android-beta*.apk" 2^>nul') do if not defined APK set "APK=%~dp0output\%%A"
+if not defined APK (
+  echo  Nenhum APK encontrado. Compile o app ou baixe a ultima versao para output.
+  exit /b 1
+)
+:apk_pronto
 
 echo.
 echo  === Mizan no celular, espelhado no PC ===

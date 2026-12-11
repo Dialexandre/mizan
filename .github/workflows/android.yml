@@ -2,9 +2,9 @@ name: Android beta APK
 on:
   workflow_dispatch:
   push:
-    paths: ['android/**', 'docs/**', 'scripts/lojas-ao-vivo.mjs', 'scripts/similares.mjs', '.github/workflows/android.yml']
+    paths: ['android/**', 'docs/**', 'scripts/lojas-ao-vivo.mjs', 'scripts/similares.mjs', 'scripts/categorias.mjs', 'mobile/**', 'package*.json', '.github/workflows/android.yml']
   pull_request:
-    paths: ['android/**', 'docs/**', 'mobile/**', 'scripts/lojas-ao-vivo.mjs', 'scripts/similares.mjs']
+    paths: ['android/**', 'docs/**', 'mobile/**', 'scripts/lojas-ao-vivo.mjs', 'scripts/similares.mjs', 'scripts/categorias.mjs', 'package*.json']
 permissions:
   contents: read
 jobs:
@@ -15,9 +15,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
-      - run: npm run test:mobile
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
+      - run: npm ci
+      - run: node mobile/setup-test-deps.mjs
+      - run: npm run test:mobile
+      - name: Prepare browser for usability review
+        run: npx playwright-core install --with-deps chromium
+      - run: npm run review:ux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mizan-ux-review
+          path: output/ux-0.11.0/
+          if-no-files-found: error
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.13' }

@@ -23,18 +23,19 @@ public final class DirectStores {
     public static String queryUrl(String template, String query) { return template.replace("mizannativequerytoken", android.net.Uri.encode(query)); }
     public static String http(String address) throws Exception { return http(address,"application/json"); }
     private static String http(String address,String accept) throws Exception {
-        URL url = new URL(address); if (!url.getProtocol().equals("https")) throw new IOException("https_required");
+        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("cancelled");URL url = new URL(address); if (!url.getProtocol().equals("https")) throw new IOException("https_required");
         HttpURLConnection conn = (HttpURLConnection) url.openConnection(); conn.setConnectTimeout(5000); conn.setReadTimeout(5000); conn.setInstanceFollowRedirects(false);
         conn.setRequestProperty("Accept", accept); conn.setRequestProperty("Content-Type", "application/json"); if(!"text/html".equals(accept))conn.setRequestProperty("User-Agent", "Mizan/0.7 Android Price Research");
         try {
             if (conn.getResponseCode() != 200 && conn.getResponseCode() != 206) throw new IOException("http_" + conn.getResponseCode());
             try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                byte[] b = new byte[8192]; int n; while ((n = in.read(b)) >= 0) { out.write(b, 0, n); if (out.size() > 3_000_000) throw new IOException("response_too_large"); }
+                byte[] b = new byte[8192]; int n; while ((n = in.read(b)) >= 0) { if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("cancelled");out.write(b, 0, n); if (out.size() > 3_000_000) throw new IOException("response_too_large"); }
                 return out.toString(StandardCharsets.UTF_8.name());
             }
         } finally { conn.disconnect(); }
     }
     public static boolean safeLink(String link) { try { if(link==null||link.length()>4096)return false; URI u = URI.create(link); return "https".equals(u.getScheme()) && u.getHost() != null && u.getUserInfo() == null; } catch (Exception e) { return false; } }
+    private static boolean availableMatch(JSONArray products,String query)throws JSONException{for(int i=0;i<products.length();i++){JSONObject product=products.getJSONObject(i);JSONArray variants=product.optJSONArray("items");if(variants==null)continue;for(int j=0;j<variants.length();j++){JSONObject sku=variants.getJSONObject(j);if(!ProductMatcher.matches(sku.optString("nameComplete",product.optString("productName")),query))continue;JSONArray sellers=sku.optJSONArray("sellers");if(sellers==null)continue;for(int k=0;k<sellers.length();k++){JSONObject offer=sellers.getJSONObject(k).optJSONObject("commertialOffer");if(offer!=null&&offer.optDouble("AvailableQuantity",0)>0&&offer.optDouble("Price",0)>0)return true;}}}return false;}
     public static JSONObject search(JSONObject store, String query) {
         String cacheKey=store.optString("apiUrl")+"|"+query.trim().toLowerCase(Locale.ROOT);
         try{JSONObject hit=cached(cacheKey);if(hit!=null)return hit;}catch(JSONException ignored){}
@@ -45,7 +46,8 @@ public final class DirectStores {
             }else if(type.equals("blw-html")){
                 for(BeautyCatalogue.Product p:BeautyCatalogue.parse(raw)){if(!ProductMatcher.matches(p.title(),query))continue;JSONArray photos=new JSONArray(p.photos());items.put(new JSONObject().put("nome",p.title()).put("preco",p.price()).put("url",p.url()).put("marca",p.brand()).put("sku",p.sku()).put("imagens",photos).put("imagem",photos.length()>0?photos.getString(0):JSONObject.NULL).put("storeId",store.optString("id")).put("sourceHost",store.optString("host")).put("nota",JSONObject.NULL).put("avaliacoes",JSONObject.NULL));if(items.length()>=24)break;}
             } else if (type.equals("vtex")) {
-                JSONArray products = new JSONArray(raw);
+                JSONArray products = new JSONArray(raw);result.put("pagesChecked",1);
+                if(products.length()==15&&!availableMatch(products,query)){String address=queryUrl(store.getString("apiUrl"),query);if(address.contains("_from=0")&&address.contains("_to=14")){try{JSONArray more=new JSONArray(http(address.replace("_from=0","_from=15").replace("_to=14","_to=29")));for(int p=0;p<Math.min(15,more.length());p++)products.put(more.get(p));result.put("pagesChecked",2);}catch(Exception ignored){result.put("additionalPageUnavailable",true);}}}
                 for (int i = 0; i < products.length() && items.length() < 24; i++) {
                     JSONObject p = products.getJSONObject(i); JSONArray variants = p.optJSONArray("items"); if (variants == null) continue;
                     JSONObject attributes=new JSONObject();JSONArray fields=p.optJSONArray("allSpecifications");if(fields!=null)for(int a=0;a<Math.min(40,fields.length());a++){String field=fields.optString(a);JSONArray values=p.optJSONArray(field);if(field.length()>80||values==null)continue;JSONArray clean=new JSONArray();for(int b=0;b<Math.min(4,values.length());b++){String value=values.optString(b);clean.put(value.substring(0,Math.min(200,value.length())));}attributes.put(field,clean);}

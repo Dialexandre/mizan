@@ -13,7 +13,8 @@
     "audit:stores": "node mobile/audit-stores.mjs",
     "test:mobile": "node --test mobile/test/*.test.mjs",
     "preview:android": "node mobile/preview.mjs",
-    "test": "node --test mobile/test/*.test.mjs"
+    "test": "node --test mobile/test/*.test.mjs",
+    "review:ux": "node mobile/review-ux.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.65.1"

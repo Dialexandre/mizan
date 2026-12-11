@@ -2,7 +2,7 @@ import {PRODUCT_RULES as R} from './product-rules.mjs';
 const patterns=new Map(),compiled=pattern=>{if(!patterns.has(pattern))patterns.set(pattern,new RegExp(pattern));return patterns.get(pattern);};
 const test=(pattern,text)=>compiled(pattern).test(text);
 const replacements=R.replacements.map(([p,r])=>[new RegExp(p,'g'),r]);
-export function productText(value){let n=String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();for(const [pattern,replacement]of replacements)n=n.replace(pattern,replacement);return n.replace(/[^a-z0-9]+/g,' ').trim();}
+export function productText(value){let n=String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();n=n.replace(new RegExp(R.units,'g'),(match,prefix,amount,unit)=>{const value=Number(amount.replace(',','.'));return value>0&&value<=1000000?prefix+Math.round(value*1000)+(/^(kg|quilo)/.test(unit)?'g':'ml'):match;});for(const [pattern,replacement]of replacements)n=n.replace(pattern,replacement);return n.replace(/[^a-z0-9]+/g,' ').trim();}
 const category=(patterns,text)=>patterns.find(([,pattern])=>test(pattern,text))?.[0]||null;
 export function describeIntent(query){const text=productText(query);return {text,accessory:category(R.accessories,text),kind:category(R.kinds,text),model:test(R.model,text),used:test(R.used,text)};}
 export function productMismatch(title,query){

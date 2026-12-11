@@ -70,5 +70,21 @@ export const productFixtures=[
  ['cafeteira 127V','Cafeteira Oster 220V',false],
  ['cafeteira 127V','Cafeteira Oster 127 V',true],
  ['celular Samsung','Smartwatch Samsung Galaxy Watch 7',false],
- ['celular Samsung','Celular Samsung Galaxy A55 256GB',true]
+ ['celular Samsung','Celular Samsung Galaxy A55 256GB',true],
+ ['Davines shampoo 1L','Davines shampoo 1000ml',true],
+ ['Davines shampoo 1000 ml','Davines shampoo 1 litro',true],
+ ['Davines shampoo 1,5L','Davines shampoo 1500 ml',true],
+ ['Davines shampoo 1L','Davines shampoo 500ml',false],
+ ['ração 10kg','Ração 10000 g',true],
+ ['ração 1,5kg','Ração 1500g',true],
+ ['ração 10kg','Ração 1kg',false],
+ ['Shampoo 1L','Kit Shampoo 500ml + Shampoo 500ml',false],
+ ['Galaxy S24','Samsung Galaxy S24 Caixa Vazia',false],
+ ['Galaxy S24','Samsung Galaxy S24 Protetor de Câmera',false],
+ ['Galaxy S24','Seguro Galaxy S24',false],
+ ['Galaxy S24','Samsung Galaxy S24 Placa Mãe',false],
+ ['perfume Dior 100ml','Perfume Dior 100ml Decant 5ml',false],
+ ['decant perfume Dior 5ml','Decant perfume Dior 5ml',true],
+ ['Galaxy S24','Samsung Galaxy S24 256GB lacrado',true],
+ ['protetor de camera Galaxy S24','Protetor de Câmera Galaxy S24',true]
 ];

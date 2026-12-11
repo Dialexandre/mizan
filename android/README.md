@@ -1,3 +1,19 @@
+# Mizan 0.11.0-beta — revisão de UX e usabilidade
+
+Busca editável nos resultados; filtros de orçamento/loja/foto e ordenação por preço; alteração de CEP em diálogo sem sair; interrupção com preservação de resultados; remoção individual da comparação e Voltar com contexto. Confirmação de remoção de desejo, estados vazios com recuperação, foco de teclado e link de pular conteúdo corrigidos. Novos resultados preservam os campos em edição e as atualizações são agrupadas. Sem anúncio-placeholder ou filtro acionável de reputação inexistente.
+
+Revisão técnica reproduzível: `npm ci`, `node mobile/setup-test-deps.mjs`, `npm test`, `npm run review:ux`. O review usa Edge/Chrome/Chromium disponível (ou MIZAN_BROWSER_PATH), dados sintéticos e ponte Android simulada; grava relatório e capturas em output/ux-0.11.0. Não substitui teste em celular real ou estudo com usuários. Detalhes em `mobile/UX-REVIEW-0.11.0.md`.
+
+Histórico anterior abaixo.
+
+# Mizan 0.10.0-beta — qualidade da busca
+
+Unidades equivalentes, filtros de caixa vazia/serviço/peça/amostra, cancelamento de buscas antigas e deadline de20s com resultados parciais. Busca usa pool próprio de4tarefas; frete/reviews/geocodificação usam pool separado de2. HTTP em andamento ainda depende do timeout/cooperar com interrupção. Segunda página VTEX apenas em primeira página cheia sem oferta compatível.
+
+Fotos usam cache de falha por oferta na memória, inclusive na comparação, e rejeitam imagens menores que32px. Diagnóstico local e agregado em Meu Mizan, sem texto de consulta no snapshot/envio. Avaliação de regressão reproduzível: `node mobile/quality-evaluate.mjs` (base97327c5 disponível no Git); acrescentar `--live` faz consultas públicas e grava relatório em output. Não é teste independente de modelo nem de celular. Roteiro de aparelho em `mobile/TESTE-NO-CELULAR.md`.
+
+Histórico anterior abaixo.
+
 # Mizan 0.9.0-beta — identidade e descoberta
 
 Nova camada visual local `docs/mobile/design.css`, biblioteca SVG `ui-icons.mjs`, mascote vetorial e identidade de ícone atualizados. A aba Lojas possui diretório pesquisável, logos locais (32) e distinção entre fontes de busca e atalhos sem catálogo. Planos permanece no topo via Grátis.

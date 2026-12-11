@@ -1,5 +1,6 @@
 // Shared catalogue rules. Android constants are generated from this exact source.
 export const PRODUCT_RULES={
+ units:'(^|[^a-z0-9.,])(\\d+(?:[.,]\\d{1,3})?)\\s*(kg|quilogramas?|quilos?|litros?|l)\\b',
  replacements:[
   ['\\b(capa|capinha|pelicula|case|carregador|refil)([0-9])','$1 $2'],
   ['\\b(ultra|plus|pro|max|fe)([0-9])','$1 $2'],
@@ -24,6 +25,8 @@ export const PRODUCT_RULES={
  bundle:'\\b(kit|combo|conjunto)\\b',
  stop:'^(de|da|do|das|dos|para|pra|com|e|o|a|os|as|em|no|na|um|uma|the|and|for|with|of)$',
  accessories:[
+  ['box','\\b(caixa vazia|embalagem vazia|somente caixa|empty box)\\b'],
+  ['camera_guard','\\b(protetor (de )?camera|aro (de )?lente|lens protector)\\b'],
   ['guide','\\b(manual|guia|livro|curso|apostila|ebook)\\b'],
   ['case','\\b(capa|cover|bumper|skin|carcaca|estojo)\\b'],
   ['screen','\\b(pelicula|protetor de tela)\\b'],
@@ -32,10 +35,11 @@ export const PRODUCT_RULES={
   ['stand','\\b(suporte|holder)\\b'],
   ['strap','\\b(pulseira|strap|alca)\\b'],
   ['refill','\\b(refil|refill)\\b'],
-  ['part','^(kit )?(tela|display|bateria|lente|conector|placa|flex|touch)\\b|\\b(peca de reposicao|pecas de reposicao|reposicao|ear pads|earpads|almofada|espuma|ponteiras)\\b']
+  ['part','^(kit )?(tela|display|bateria|lente|conector|placa|flex|touch)\\b|\\b(placa mae|tampa traseira|vidro traseiro|peca de reposicao|pecas de reposicao|reposicao|ear pads|earpads|almofada|espuma|ponteiras)\\b']
  ],
  genericTokens:{phone:['celular'],headphones:['fone'],laptop:['notebook','laptop'],tablet:['tablet'],watch:['smartwatch']},
  kinds:[
+  ['service','\\b(seguro|garantia estendida|assinatura|aluguel|locacao)\\b'],
   ['toy','\\b(brinquedo|miniatura|replica|dummy|maquete)\\b'],
   ['laptop','\\b(notebook|laptop|galaxy book|macbook)\\b'],
   ['speaker','\\b(caixa de som|caixa som|soundbar|speaker)\\b'],
@@ -47,6 +51,6 @@ export const PRODUCT_RULES={
  phoneEvidence:'\\b(celular|iphone|redmi|poco|pixel|moto g[0-9]*|galaxy ([samf][0-9]{1,3}|z (fold|flip)|note))\\b',
  model:'\\b([samfg][0-9]{1,3}|iphone [0-9]{1,2}|pixel [0-9]{1,2}|redmi (note )?[0-9]{1,2}|poco [a-z][0-9]{1,2})\\b',
  variants:['ultra','plus','pro','max','fe','lite','mini','edge'],
- used:'\\b(usado|usada|recondicionado|recondicionada|seminovo|seminova|refurbished|vitrine)\\b',
+ used:'\\b(usado|usada|recondicionado|recondicionada|seminovo|seminova|refurbished|vitrine|amostra|amostras|decant|fracionado|sample)\\b',
  compatibility:'\\b(compativel|compatible|para|for)\\b'
 };
