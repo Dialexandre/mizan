@@ -8,7 +8,12 @@
     "build": "node scripts/build.mjs",
     "start": "node scripts/servidor.mjs",
     "testar-busca": "node scripts/testar-busca.mjs",
-    "pagina": "node scripts/pagina.mjs"
+    "pagina": "node scripts/pagina.mjs",
+    "android:assets": "node android/prepare-assets.mjs",
+    "audit:stores": "node mobile/audit-stores.mjs",
+    "test:mobile": "node --test mobile/test/*.test.mjs",
+    "preview:android": "node mobile/preview.mjs",
+    "test": "node --test mobile/test/*.test.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.65.1"

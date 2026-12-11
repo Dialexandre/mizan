@@ -364,8 +364,11 @@ export const LOJAS_AO_VIVO = [
     { id: 'terabyte', nome: 'Terabyte', cat: ['eletronicos'], url: (q) => `https://www.terabyteshop.com.br/busca?str=${encodeURIComponent(q)}`, esperarMs: 3000 },
     { id: 'kalunga', nome: 'Kalunga', cat: ['eletronicos', 'escritorio'], pausaMs: 1500, url: (q) => `https://www.kalunga.com.br/busca/1?q=${encodeURIComponent(q)}` },
     // beleza e farmácia
+    { id: 'kscosmeticos', nativeApi: 'ks-html', nome: 'KS Cosméticos', cat: ['beleza'], pausaMs: 2000, url: (q) => `https://kscosmeticos.com.br/produtos?q=${encodeURIComponent(q)}` },
     { id: 'boticario', nome: 'O Boticário', cat: ['beleza'], oficial: true, pausaMs: 2500, url: (q) => `https://www.boticario.com.br/busca?q=${encodeURIComponent(q)}` },
-    { id: 'belezanaweb', nome: 'Beleza na Web', cat: ['beleza'], pausaMs: 2000, url: (q) => `https://www.belezanaweb.com.br/busca?q=${encodeURIComponent(q)}` },
+    { id: 'davines', nome: 'Davines Brasil', cat: ['beleza'], oficial: true, pausaMs: 2000, url: (q) => `https://www.davines.com.br/search/?q=${encodeURIComponent(q)}` },
+    { id: 'sephora', nome: 'Sephora', cat: ['beleza'], pausaMs: 2000, url: (q) => `https://www.sephora.com.br/search?q=${encodeURIComponent(q)}` },
+    { id: 'belezanaweb', nativeApi: 'blw-html', nome: 'Beleza na Web', cat: ['beleza'], pausaMs: 2000, url: (q) => `https://www.belezanaweb.com.br/busca?q=${encodeURIComponent(q)}` },
     { id: 'drogasil', nome: 'Drogasil', cat: ['saude', 'beleza'], pausaMs: 4000, url: (q) => `https://www.drogasil.com.br/search?w=${encodeURIComponent(q)}` },
     { id: 'drogaraia', nome: 'Droga Raia', cat: ['saude', 'beleza'], pausaMs: 4000, url: (q) => `https://www.drogaraia.com.br/search?w=${encodeURIComponent(q)}` },
     { id: 'panvel', nome: 'Panvel', cat: ['saude', 'beleza'], pausaMs: 2000, url: (q) => `https://www.panvel.com/panvel/buscarProduto.do?termoPesquisa=${encodeURIComponent(q)}` },

@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {suggestions,rankOffers,safeHttps} from '../../docs/mobile/search.mjs';
+test('beauty suggestions work without history and correct Davinis',()=>{assert.ok(suggestions('davinis').some(s=>s.startsWith('Davines')));assert.ok(suggestions('kerastase').some(s=>s.startsWith('Kérastase')));assert.equal(suggestions('x').length,0);assert.equal(suggestions('davines',[{termo:'Davines OI Oil 135ml'}]).filter(s=>s==='Davines OI Oil 135ml').length,1);});
+test('ranking rejects unrelated variants, invalid prices and links; prioritizes real images',()=>{const item={nome:'Davines OI Oil 135 ml',preco:100,url:'https://store.test/p',imagem:null};assert.equal(rankOffers([item],'Davines OI 135ml').length,1);assert.equal(rankOffers([item],'Davines 250ml').length,0);assert.equal(rankOffers([{...item,url:'javascript:alert(1)'},{...item,preco:NaN}],'Davines').length,0);assert.equal(rankOffers([item,{...item,url:'https://store.test/2',imagem:'https://store.test/photo',preco:110}],'Davines')[0].preco,110);assert.equal(safeHttps('https://user:pass@store.test'),false);});

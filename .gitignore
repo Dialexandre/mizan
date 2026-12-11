@@ -4,3 +4,23 @@
 
 .cache/
 dados/
+
+# Android / generated builds / credentials
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/**/build/
+android/app/google-services.json
+*.jks
+*.keystore
+.env
+.tooling/
+mobile-data/
+output/*.apk
+output/*.sha256
+output/**/*.aab
+
+# Provider credentials and manually reviewed seller bindings
+.env.*
+!.env.example
+mobile/providers/seller-bindings.local.json

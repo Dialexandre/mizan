@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.mizan.app'
+    compileSdk 36
+    defaultConfig { applicationId 'com.mizan.app'; minSdk 26; targetSdk 36; versionCode 10; versionName '0.9.0-beta' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/mizanAssets')
+    sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/mizanJava')
+    buildFeatures { buildConfig true }
+    buildTypes {
+        debug { buildConfigField 'int', 'DAILY_SEARCH_LIMIT', '-1' }
+        release { minifyEnabled false; buildConfigField 'int', 'DAILY_SEARCH_LIMIT', '5' }
+    }
+}
+tasks.register('prepareMizanAssets', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'node', 'prepare-assets.mjs'
+    inputs.dir(rootProject.file('../docs'))
+    inputs.files(rootProject.file('../scripts/lojas-ao-vivo.mjs'), rootProject.file('../scripts/similares.mjs'), rootProject.file('../scripts/categorias.mjs'), rootProject.file('prepare-assets.mjs'), rootProject.file('generate-product-rules.mjs'))
+    outputs.dir layout.buildDirectory.dir('generated/mizanAssets')
+    outputs.dir layout.buildDirectory.dir('generated/mizanJava')
+}
+tasks.named('preBuild').configure { dependsOn 'prepareMizanAssets' }
+dependencies {
+    implementation 'org.jsoup:jsoup:1.24.1'
+    implementation 'androidx.activity:activity:1.10.1'
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.work:work-runtime:2.10.1'
+}

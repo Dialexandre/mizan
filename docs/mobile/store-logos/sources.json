@@ -1,0 +1,194 @@
+[
+  {
+    "id": "shopee",
+    "path": "store-logos/shopee.png",
+    "source": "https://deo.shopeemobile.com/shopee/shopee-mobilemall-live-sg/assets/icon_favicon_1_96.47b45a82b9b054b7.png",
+    "checkedAt": "2026-12-11T00:44:45.135Z"
+  },
+  {
+    "id": "shein",
+    "path": "store-logos/shein.png",
+    "source": "https://sc.ltwebstatic.com/she_dist/images/touch-icon-ipad-120-601ddff8b5.png",
+    "checkedAt": "2026-12-11T00:44:45.459Z"
+  },
+  {
+    "id": "netshoes",
+    "path": "store-logos/netshoes.ico",
+    "source": "https://static.netshoes.com.br/webstore-navigation-view/L_NETSHOES/images/favicon.ico",
+    "checkedAt": "2026-12-11T00:44:45.669Z"
+  },
+  {
+    "id": "kscosmeticos",
+    "path": "store-logos/kscosmeticos.png",
+    "source": "https://storage.upzero.com.br/uploads/41/images/a6d42dc9-27f7-4048-98c9-281f43d21ddd.png",
+    "checkedAt": "2026-12-11T00:44:47.692Z"
+  },
+  {
+    "id": "stylekorean",
+    "path": "store-logos/stylekorean.png",
+    "source": "https://www.stylekorean.com/assets/images/new_favicon.png?v=2",
+    "checkedAt": "2026-12-11T00:44:47.752Z"
+  },
+  {
+    "id": "zoom",
+    "path": "store-logos/zoom.png",
+    "source": "https://www.zoom.com.br/ais/_next/public/asteroid/zoom/favicon/apple-icon-57x57.png",
+    "checkedAt": "2026-12-11T00:49:00.184Z"
+  },
+  {
+    "id": "kabum",
+    "path": "store-logos/kabum.ico",
+    "source": "https://static.kabum.com.br/conteudo/favicon/favicon.ico",
+    "checkedAt": "2026-12-11T00:49:00.297Z"
+  },
+  {
+    "id": "amazon",
+    "path": "store-logos/amazon.ico",
+    "source": "https://www.amazon.com.br/favicon.ico",
+    "checkedAt": "2026-12-11T00:49:00.673Z"
+  },
+  {
+    "id": "kalunga",
+    "path": "store-logos/kalunga.png",
+    "source": "https://static.kalunga.com.br/apple-touch-icon.png",
+    "checkedAt": "2026-12-11T00:49:01.027Z"
+  },
+  {
+    "id": "davines",
+    "path": "store-logos/davines.png",
+    "source": "https://davines.vteximg.com.br/arquivos/favicon_180x180.png",
+    "checkedAt": "2026-12-11T00:49:01.213Z"
+  },
+  {
+    "id": "panvel",
+    "path": "store-logos/panvel.ico",
+    "source": "https://www.panvel.com/favicon.ico",
+    "checkedAt": "2026-12-11T00:49:01.316Z"
+  },
+  {
+    "id": "sephora",
+    "path": "store-logos/sephora.ico",
+    "source": "https://www.sephora.com.br/on/demandware.static/Sites-Sephora_BR-Site/-/default/dwae195d24/images/favicon.ico",
+    "checkedAt": "2026-12-11T00:49:01.361Z"
+  },
+  {
+    "id": "havan",
+    "path": "store-logos/havan.png",
+    "source": "https://www.havan.com.br/media/favicon/stores/1/favicon_havan.png",
+    "checkedAt": "2026-12-11T00:49:01.499Z"
+  },
+  {
+    "id": "madeira",
+    "path": "store-logos/madeira.png",
+    "source": "https://www.madeiramadeira.com.br/assets/apple-touch-icon-152x152.png",
+    "checkedAt": "2026-12-11T00:49:01.516Z"
+  },
+  {
+    "id": "decathlon",
+    "path": "store-logos/decathlon.png",
+    "source": "https://www.decathlon.com.br/icons/icon-48x48.png",
+    "checkedAt": "2026-12-11T00:49:01.917Z"
+  },
+  {
+    "id": "petz",
+    "path": "store-logos/petz.ico",
+    "source": "https://www.petz.com.br/home/favicon.ico",
+    "checkedAt": "2026-12-11T00:49:02.022Z"
+  },
+  {
+    "id": "oceane",
+    "path": "store-logos/oceane.png",
+    "source": "https://www.oceane.com.br/arquivos/favicon-oceane.png",
+    "checkedAt": "2026-12-11T00:49:02.226Z"
+  },
+  {
+    "id": "drogariasp",
+    "path": "store-logos/drogariasp.png",
+    "source": "https://www.drogariasaopaulo.com.br/arquivos/apple-icon-57x57.png?v=637242005981500000",
+    "checkedAt": "2026-12-11T00:49:02.265Z"
+  },
+  {
+    "id": "epoca",
+    "path": "store-logos/epoca.png",
+    "source": "https://www.epocacosmeticos.com.br/apple-touch-icon-rebrand.png",
+    "checkedAt": "2026-12-11T00:49:02.282Z"
+  },
+  {
+    "id": "creamy",
+    "path": "store-logos/creamy.png",
+    "source": "https://creamy.vtexassets.com/assets/vtex.file-manager-graphql/images/bd92e856-3050-45b8-9a8e-598a8503adaa___167d5d0a794e3ec9c55d8e7e89e8a36f.png",
+    "checkedAt": "2026-12-11T00:49:02.307Z"
+  },
+  {
+    "id": "pacheco",
+    "path": "store-logos/pacheco.png",
+    "source": "https://www.drogariaspacheco.com.br/arquivos/apple-icon-57x57.png?v=637236964845600000",
+    "checkedAt": "2026-12-11T00:49:02.561Z"
+  },
+  {
+    "id": "paguemenos",
+    "path": "store-logos/paguemenos.png",
+    "source": "https://paguemenos.vteximg.com.br/arquivos/apple-touch-icon.png",
+    "checkedAt": "2026-12-11T00:49:02.572Z"
+  },
+  {
+    "id": "oster",
+    "path": "store-logos/oster.jpg",
+    "source": "https://osterbrasil.vteximg.com.br/arquivos/v3-osterbrasil-favicon.jpg?v=637617246242200000",
+    "checkedAt": "2026-12-11T00:49:02.982Z"
+  },
+  {
+    "id": "britania",
+    "path": "store-logos/britania.png",
+    "source": "https://www.britania.com.br/arquivos/favicon-32.png",
+    "checkedAt": "2026-12-11T00:49:03.140Z"
+  },
+  {
+    "id": "philco",
+    "path": "store-logos/philco.png",
+    "source": "https://www.philco.com.br/arquivos/phc-favicon-32.png",
+    "checkedAt": "2026-12-11T00:49:03.978Z"
+  },
+  {
+    "id": "olympikus",
+    "path": "store-logos/olympikus.png",
+    "source": "https://olympikus.vtexassets.com/assets/vtex.file-manager-graphql/images/30040d84-4703-4b67-97b1-2a686e079914___2a537087b6e80b6a4f3a59101568019a.png",
+    "checkedAt": "2026-12-11T00:49:04.735Z"
+  },
+  {
+    "id": "cobasi",
+    "path": "store-logos/cobasi.png",
+    "source": "https://www.cobasi.com.br/arquivos/favicon-16x16-default-cobasi.png",
+    "checkedAt": "2026-12-11T00:49:04.988Z"
+  },
+  {
+    "id": "osklen",
+    "path": "store-logos/osklen.png",
+    "source": "https://decoims.com/osklenbr/ad4e4864-b137-4fce-9ea2-9afd2583c345/fav-icon-2.png",
+    "checkedAt": "2026-12-11T00:49:05.051Z"
+  },
+  {
+    "id": "rihappy",
+    "path": "store-logos/rihappy.ico",
+    "source": "https://rihappynovo.vteximg.com.br/arquivos/rihappy-favicon.ico",
+    "checkedAt": "2026-12-11T00:49:05.587Z"
+  },
+  {
+    "id": "asics",
+    "path": "store-logos/asics.png",
+    "source": "https://asicsbr.vteximg.com.br/arquivos/favicon-32x32.png?v=636778157902630000",
+    "checkedAt": "2026-12-11T00:49:06.224Z"
+  },
+  {
+    "id": "sallve",
+    "path": "store-logos/sallve.png",
+    "source": "https://www.sallve.com.br/cdn/shop/files/favicon_040a61ac-c560-4ea0-b08c-2fcde7e939f2.png?crop=center&height=32&v=1787783767&width=32",
+    "checkedAt": "2026-12-11T00:49:06.630Z"
+  },
+  {
+    "id": "insider",
+    "path": "store-logos/insider.png",
+    "source": "https://www.insiderstore.com.br/cdn/shop/files/favicon_430x_1.png?crop=center&height=32&v=1773465431&width=32",
+    "checkedAt": "2026-12-11T00:49:07.244Z"
+  }
+]

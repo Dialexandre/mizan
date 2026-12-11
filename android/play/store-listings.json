@@ -1,0 +1,20 @@
+{
+  "status": "draft-not-submitted",
+  "categoryProposal": "SHOPPING",
+  "markets": [
+    "BR"
+  ],
+  "commercialFeaturesEnabled": false,
+  "listings": {
+    "pt-BR": {
+      "title": "Mizan: compare preços",
+      "shortDescription": "Compare ofertas, acompanhe desejos e receba alertas de preço no celular.",
+      "fullDescription": "Mizan: pese suas opções antes de comprar. Pesquise catálogos brasileiros em segundo plano e compare até três ofertas, características declaradas e vendedores. Buscas gratuitas sem limite no APK beta de testes. Interface em português e inglês. Fotos, disponibilidade, comentários e cálculo de frete dependem da fonte. CEP manual ou sugestão opcional por localização aproximada, com confirmação. Compare o total das ofertas com frete consultado; confirme condições no checkout. Histórico e personalização opcionais ficam no aparelho. Reputação automática de vendedores, pagamentos e publicidade ainda não estão ativos. Características parecidas não comprovam desempenho equivalente. Alertas podem ser adiados pelo Android."
+    },
+    "en-US": {
+      "title": "Mizan: compare prices",
+      "shortDescription": "Compare offers, watch your wishlist and get price alerts on your phone.",
+      "fullDescription": "Mizan: weigh your options before buying. Search Brazilian catalogues in the background and compare up to three offers, declared features and sellers. Unlimited free searches in the testing beta APK. Portuguese and English interface. Photos, availability, reviews and shipping quotes depend on the source. Enter a postal code or request an optional approximate-location suggestion and confirm it. Compare totals for offers with shipping quotes; confirm all terms at checkout. Optional history and personalization stay on the device. Automatic seller reputation, payments and advertising are not active yet. Similar features do not establish equivalent performance. Android may delay price alerts."
+    }
+  }
+}
