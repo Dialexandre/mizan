@@ -29,6 +29,9 @@ jobs:
           path: output/ux-0.11.1/
           if-no-files-found: error
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;35.0.0
+          log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.13' }
       - run: gradle -p android assembleDebug lintDebug --stacktrace
