@@ -1,3 +1,7 @@
+# Mizan 0.13.1-beta — novos, usados e médias
+
+Filtros de condição visíveis sem abrir refinamentos e médias separadas com contagem de ofertas. Condição não informada fica em grupo próprio; como novo é usado. Revisão em mobile/UX-REVIEW-0.13.1.md.
+
 # Mizan 0.13.0-beta — cobertura e compra comparada
 
 Android Galaxy corrigido, categorias só priorizam 33 catálogos, Trocafone com condição por SKU e resumo de preço/estado/evidências na mesma tela. Desejos com métricas em linhas próprias. Revisão: mobile/UX-REVIEW-0.13.0.md.

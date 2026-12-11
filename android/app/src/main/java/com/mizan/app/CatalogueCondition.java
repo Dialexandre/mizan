@@ -10,7 +10,7 @@ public final class CatalogueCondition {
   if(declaration.isEmpty())for(Iterator<String> keys=product.keys();keys.hasNext();){String key=keys.next();String k=norm(key);if(k.equals("condicao")||k.equals("condicao do produto")||k.equals("estado de conservacao")){declaration=String.valueOf(product.opt(key));break;}}
   String title=sku.optString("nameComplete",product.optString("productName")),text=norm(title+" "+declaration),type="unknown",grade="unknown";
   if(text.matches(".*\\b(recondicionad[oa]|refurbished)\\b.*"))type="refurbished";
-  else if(text.matches(".*\\b(usad[oa]|seminov[oa])\\b.*"))type="used";
+  else if(text.matches(".*\\b(usad[oa]|seminov[oa]|como novo)\\b.*"))type="used";
   else if(text.matches(".*\\b(novo|nova|lacrado|lacrada)\\b.*"))type="new";
   if(storeId.equals("trocafone")&&norm(declaration).matches(".*\\b(excelente|muito bom|bom|outlet)\\b.*")&&type.equals("unknown"))type="used";
   if(type.equals("used")||type.equals("refurbished")){if(text.matches(".*\\b(excelente|como novo|otimo estado)\\b.*"))grade="excellent";else if(text.contains("muito bom"))grade="very_good";else if(text.matches(".*\\bbom\\b.*"))grade="good";}
