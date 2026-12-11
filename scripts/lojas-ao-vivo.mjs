@@ -407,6 +407,7 @@ export const LOJAS_AO_VIVO = [
     ['britania', 'Britânia', 'www.britania.com.br', ['casa', 'eletro', 'eletronicos'], true],
     ['webcontinental', 'WebContinental', 'www.webcontinental.com.br', ['casa', 'eletro', 'eletronicos']],
     // eletrônicos
+    ['trocafone', 'Trocafone', 'www.trocafone.com.br', ['eletronicos']],
     ['philco', 'Philco', 'www.philco.com.br', ['eletronicos', 'eletro'], true],
     ['motorola', 'Motorola', 'www.motorola.com.br', ['eletronicos'], true],
     ['ibyte', 'iByte', 'www.ibyte.com.br', ['eletronicos']],

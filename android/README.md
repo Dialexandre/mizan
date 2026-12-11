@@ -1,3 +1,7 @@
+# Mizan 0.13.0-beta — cobertura e compra comparada
+
+Android Galaxy corrigido, categorias só priorizam 33 catálogos, Trocafone com condição por SKU e resumo de preço/estado/evidências na mesma tela. Desejos com métricas em linhas próprias. Revisão: mobile/UX-REVIEW-0.13.0.md.
+
 # Mizan 0.12.0-beta — busca por intenção
 
 Lista de desejos alinhada; autocompletar opcional no início e resultados; maior/menor preço, faixa de valores e cor; power bank separado de fones e caixas de som. Detalhes em mobile/UX-REVIEW-0.12.0.md.

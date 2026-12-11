@@ -10,9 +10,9 @@ export function suggestions(query,history=[],lang='pt'){
  const words=q.split(' '),seen=new Set(),intent=describeIntent(query);
  return [...history.map(h=>h.termo),...(CATALOG[lang]||CATALOG.pt)].filter(Boolean).filter(s=>{const n=productText(s),candidate=describeIntent(s);if(intent.accessory!==candidate.accessory||(intent.kind&&candidate.kind!==intent.kind))return false;if(seen.has(n)||!words.every(w=>n.split(' ').some(token=>nearToken(w,token))))return false;seen.add(n);return true;}).sort((a,b)=>Number(productText(b).startsWith(q))-Number(productText(a).startsWith(q))).slice(0,8);
 }
-export function rankOffers(items,query){
+export function rankOffers(items,query,{includeUsed=false}={}){
  const seen=new Set();
- return items.filter(i=>{if(!safeHttps(i.url)||!Number.isFinite(Number(i.preco))||Number(i.preco)<=0)return false;if(i.usado&&!/usado|usada|recondicionado|seminovo|refurbished/i.test(query))return false;if(!productMatches(i.nome,query))return false;const key=[i.url,i.sku||'',i.sellerId||'',normalize(i.nome)].join('|');if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>Number(safeHttps(b.imagem))-Number(safeHttps(a.imagem))||a.preco-b.preco).slice(0,60);
+ return items.filter(i=>{if(!safeHttps(i.url)||!Number.isFinite(Number(i.preco))||Number(i.preco)<=0)return false;if(!includeUsed&&i.usado&&!/usado|usada|recondicionado|seminovo|refurbished/i.test(query))return false;if(describeIntent(query).used&&/\b(excelente|otimo estado|como novo)\b/.test(productText(query))&&i.condition?.grade!=='excellent'&&!/\b(excelente|otimo estado|como novo)\b/.test(productText(i.nome)))return false;if(!productMatches(i.nome+(['used','refurbished'].includes(i.condition?.type)?' usado':''),query,{includeUsed}))return false;const key=[i.url,i.sku||'',i.sellerId||'',normalize(i.nome)].join('|');if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>Number(safeHttps(b.imagem))-Number(safeHttps(a.imagem))||a.preco-b.preco).slice(0,60);
 }
 export function catalogueQuery(query,lang='pt'){
  let q=String(query||'').trim().replace(/\b(power\s*ban[ck]+|powerbank|carregador port[aá]til|bateria externa|portable charger|external battery)\b/gi,'power bank');if(lang!=='en')return q;

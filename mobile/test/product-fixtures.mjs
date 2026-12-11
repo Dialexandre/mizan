@@ -1,5 +1,14 @@
 // [query, listing title, expected match]. Regression cases are synthetic fixtures, not offers.
 export const productFixtures=[
+ ['Android Galaxy','Smartphone Samsung Galaxy A17 256GB Preto',true],
+ ['Android Galaxy','Samsung Galaxy A07 128GB Verde',true],
+ ['Android Galaxy','Capinha Samsung Galaxy A17',false],
+ ['Android Galaxy','Tablet Samsung Galaxy Tab A11 Android',false],
+ ['Android','Apple iPhone 15 128GB',false],
+ ['Android','Celular Samsung Galaxy A55',true],
+ ['Galaxy usado','Galaxy S21 Seminovo Excelente',true],
+ ['Galaxy usado','Smartphone Samsung Galaxy S21 Novo',false],
+ ['Galaxy usado em ótimo estado','Galaxy S21 Seminovo Excelente',true],
  ['power banck','Fone de ouvido bluetooth com power bank 2000mAh',false],
  ['power bank','Fone sem fio com estojo powerbank',false],
  ['powerbank','Headset Bluetooth com Power Bank',false],
