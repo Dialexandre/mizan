@@ -1,3 +1,7 @@
+# Mizan 0.12.0-beta — busca por intenção
+
+Lista de desejos alinhada; autocompletar opcional no início e resultados; maior/menor preço, faixa de valores e cor; power bank separado de fones e caixas de som. Detalhes em mobile/UX-REVIEW-0.12.0.md.
+
 # Mizan 0.11.1-beta — revisão de UX e usabilidade
 
 Busca editável nos resultados; filtros de orçamento/loja/foto e ordenação por preço; alteração de CEP em diálogo sem sair; interrupção com preservação de resultados; remoção individual da comparação e Voltar com contexto. Confirmação de remoção de desejo, estados vazios com recuperação, foco de teclado e link de pular conteúdo corrigidos. Novos resultados preservam os campos em edição e as atualizações são agrupadas. Sem anúncio-placeholder ou filtro acionável de reputação inexistente.

@@ -30,4 +30,4 @@ test('photo recovery only tries safe distinct photos supplied for that SKU',()=>
 });
 
 import {suggestions} from '../../docs/mobile/search.mjs';
-test('autocomplete tolerates a one-letter typo without suggesting phones for a case request',()=>{assert.ok(suggestions('galxy s24').some(s=>s.includes('Galaxy S24')));assert.equal(suggestions('capinha galaxy s24').length,0);assert.ok(suggestions('davinis').some(s=>s.includes('Davines')));});
+test('autocomplete tolerates a one-letter typo without suggesting phones for a case request',()=>{assert.ok(suggestions('galxy s24').some(s=>s.includes('Galaxy S24')));assert.ok(suggestions('capinha galaxy s24').every(s=>/capinha|capa/i.test(s)));assert.ok(suggestions('davinis').some(s=>s.includes('Davines')));});

@@ -2,6 +2,8 @@
 export const PRODUCT_RULES={
  units:'(^|[^a-z0-9.,])(\\d+(?:[.,]\\d{1,3})?)\\s*(kg|quilogramas?|quilos?|litros?|l)\\b',
  replacements:[
+  ['\\b(power\\s*ban[ck]+|powerbank|carregador portatil|bateria externa|portable charger|external battery)\\b','powerbank'],
+  ['\\b(maos livres|earphones?)\\b','fone'],
   ['\\b(capa|capinha|pelicula|case|carregador|refil)([0-9])','$1 $2'],
   ['\\b(ultra|plus|pro|max|fe)([0-9])','$1 $2'],
   ['(\\d)[,.](\\d)','$1p$2'],
@@ -46,6 +48,7 @@ export const PRODUCT_RULES={
   ['headphones','\\b(fone|buds[0-9]*|airpods?)\\b'],
   ['tablet','\\b(tablet|ipad|galaxy tab)\\b'],
   ['watch','\\b(smartwatch|galaxy watch|apple watch|relogio inteligente)\\b'],
+  ['powerbank','\\bpowerbank\\b'],
   ['phone','\\b(celular|galaxy|iphone|redmi|poco|pixel|moto g[0-9]*)\\b']
  ],
  phoneEvidence:'\\b(celular|iphone|redmi|poco|pixel|moto g[0-9]*|galaxy ([samf][0-9]{1,3}|z (fold|flip)|note))\\b',

@@ -19,5 +19,5 @@ export function productMismatch(title,query){
  return null;
 }
 export const productMatches=(title,query)=>productMismatch(title,query)===null;
-const LABELS={pt:{phone:'Celular',case:'Capa ou capinha',screen:'Película',charger:'Carregador',cable:'Cabo ou adaptador',stand:'Suporte',strap:'Pulseira',part:'Peça de reposição',refill:'Refil',headphones:'Fone de ouvido',tablet:'Tablet',watch:'Relógio'},en:{phone:'Phone',case:'Phone case',screen:'Screen protector',charger:'Charger',cable:'Cable or adapter',stand:'Stand',strap:'Strap',part:'Replacement part',refill:'Refill',headphones:'Headphones',tablet:'Tablet',watch:'Watch'}};
+const LABELS={pt:{powerbank:'Power bank',phone:'Celular',case:'Capa ou capinha',screen:'Película',charger:'Carregador',cable:'Cabo ou adaptador',stand:'Suporte',strap:'Pulseira',part:'Peça de reposição',refill:'Refil',headphones:'Fone de ouvido',tablet:'Tablet',watch:'Relógio'},en:{powerbank:'Power bank',phone:'Phone',case:'Phone case',screen:'Screen protector',charger:'Charger',cable:'Cable or adapter',stand:'Stand',strap:'Strap',part:'Replacement part',refill:'Refill',headphones:'Headphones',tablet:'Tablet',watch:'Watch'}};
 export function intentLabel(query,lang='pt'){const q=describeIntent(query);return LABELS[lang==='en'?'en':'pt'][q.accessory||q.kind]||'';}
