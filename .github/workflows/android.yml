@@ -26,7 +26,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mizan-ux-review
-          path: output/ux-0.11.0/
+          path: output/ux-0.11.1/
           if-no-files-found: error
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4

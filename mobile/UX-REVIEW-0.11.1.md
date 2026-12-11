@@ -1,4 +1,4 @@
-# Revisão de UX e usabilidade — Mizan 0.11.0-beta
+# Revisão de UX e usabilidade — Mizan 0.11.1-beta
 
 Data: 10/12/2026, horário de Brasília.
 
@@ -58,4 +58,8 @@ npm test
 npm run review:ux
 ```
 
-Os JARs de teste são públicos, verificados por SHA256 e guardados em .tooling, ignorado pelo Git. O review grava JSON/capturas em output/ux-0.11.0; são artefatos de teste. A variável MIZAN_BROWSER_PATH permite selecionar o navegador instalado.
+Os JARs de teste são públicos, verificados por SHA256 e guardados em .tooling, ignorado pelo Git. O review grava JSON/capturas em output/ux-0.11.1; são artefatos de teste. A variável MIZAN_BROWSER_PATH permite selecionar o navegador instalado.
+
+## Correção 0.11.1
+
+A execução no Chromium Linux identificou uma corrida no evento toggle do painel de filtros. O estado aberto agora é lido do DOM antes da atualização; eventos de elementos removidos são ignorados.

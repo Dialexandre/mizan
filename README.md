@@ -2,9 +2,9 @@
 
 ## Android beta · no próprio celular
 
-A versão em [`android/`](android/README.md) pesquisa catálogos HTTPS em segundo plano no próprio aparelho, com resultados progressivos, fotos, comparação de até três ofertas e frete por CEP nas fontes compatíveis. O beta 0.11.0 inclui interface PT/EN, mascote vetorial, diretório de lojas com 32 logos locais, personalização opcional e catálogo de beleza coreana. As buscas no APK debug são gratuitas e ilimitadas. Desejos, alertas e tendências dependem das fontes e do histórico disponível; a execução completa ainda precisa de validação em aparelho real. A exploração externa de uma loja não significa integração automática ou conta conectada.
+A versão em [`android/`](android/README.md) pesquisa catálogos HTTPS em segundo plano no próprio aparelho, com resultados progressivos, fotos, comparação de até três ofertas e frete por CEP nas fontes compatíveis. O beta 0.11.1 inclui interface PT/EN, mascote vetorial, diretório de lojas com 32 logos locais, personalização opcional e catálogo de beleza coreana. As buscas no APK debug são gratuitas e ilimitadas. Desejos, alertas e tendências dependem das fontes e do histórico disponível; a execução completa ainda precisa de validação em aparelho real. A exploração externa de uma loja não significa integração automática ou conta conectada.
 
-Veja [como compilar e testar](android/README.md) e a [revisão de UX e usabilidade](mobile/UX-REVIEW-0.11.0.md). Pagamentos, anúncios reais e novos países permanecem como propostas indisponíveis no beta. O motor desktop descrito abaixo continua disponível.
+Veja [como compilar e testar](android/README.md) e a [revisão de UX e usabilidade](mobile/UX-REVIEW-0.11.1.md). Pagamentos, anúncios reais e novos países permanecem como propostas indisponíveis no beta. O motor desktop descrito abaixo continua disponível.
 **Pese antes de comprar.**
 
 *Mizan* é "balança" em árabe: cada opção pesada com justiça, sem preço nem opinião inventada.

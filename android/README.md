@@ -1,8 +1,8 @@
-# Mizan 0.11.0-beta — revisão de UX e usabilidade
+# Mizan 0.11.1-beta — revisão de UX e usabilidade
 
 Busca editável nos resultados; filtros de orçamento/loja/foto e ordenação por preço; alteração de CEP em diálogo sem sair; interrupção com preservação de resultados; remoção individual da comparação e Voltar com contexto. Confirmação de remoção de desejo, estados vazios com recuperação, foco de teclado e link de pular conteúdo corrigidos. Novos resultados preservam os campos em edição e as atualizações são agrupadas. Sem anúncio-placeholder ou filtro acionável de reputação inexistente.
 
-Revisão técnica reproduzível: `npm ci`, `node mobile/setup-test-deps.mjs`, `npm test`, `npm run review:ux`. O review usa Edge/Chrome/Chromium disponível (ou MIZAN_BROWSER_PATH), dados sintéticos e ponte Android simulada; grava relatório e capturas em output/ux-0.11.0. Não substitui teste em celular real ou estudo com usuários. Detalhes em `mobile/UX-REVIEW-0.11.0.md`.
+Revisão técnica reproduzível: `npm ci`, `node mobile/setup-test-deps.mjs`, `npm test`, `npm run review:ux`. O review usa Edge/Chrome/Chromium disponível (ou MIZAN_BROWSER_PATH), dados sintéticos e ponte Android simulada; grava relatório e capturas em output/ux-0.11.1. Não substitui teste em celular real ou estudo com usuários. Detalhes em `mobile/UX-REVIEW-0.11.1.md`.
 
 Histórico anterior abaixo.
 
