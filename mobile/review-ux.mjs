@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {existsSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
-const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),docs=resolve(root,'docs'),out=resolve(root,'output/ux-0.14.1');await mkdir(out,{recursive:true});
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),docs=resolve(root,'docs'),out=resolve(root,'output/ux-0.15.0');await mkdir(out,{recursive:true});
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.jpg':'image/jpeg','.json':'application/json'};
 const server=createServer(async(req,res)=>{try{const path=resolve(docs,'.'+new URL(req.url,'http://localhost').pathname),rel=relative(docs,path);if(rel.startsWith('..')||rel.includes(':')){res.writeHead(403).end();return;}res.writeHead(200,{'Content-Type':mime[extname(path)]||'application/octet-stream','Cache-Control':'no-store'}).end(await readFile(path));}catch{res.writeHead(404).end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port+'/mobile/index.html',executable=process.env.MIZAN_BROWSER_PATH||(existsSync(chromium.executablePath())?chromium.executablePath():null)||['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','C:/Program Files/Google/Chrome/Application/chrome.exe','/usr/bin/chromium','/usr/bin/google-chrome'].find(existsSync);const checks=[],errors=[];let browser;

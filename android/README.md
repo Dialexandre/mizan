@@ -1,3 +1,11 @@
+# Mizan 0.15.0-beta — a busca entra nas lojas
+
+A busca do app passa a abrir as lojas que não têm catálogo público: Mercado Livre, Amazon, Americanas, Carrefour, KaBuM!, Zoom, Pichau, Terabyte, Kalunga, O Boticário, Panvel, Leroy Merlin, MadeiraMadeira, Mobly, Havan, Nike, Centauro, Decathlon, Petz e Petlove. Antes, essas 25 lojas apareciam só no diretório e nunca eram consultadas. Três navegadores internos, sem ponte de JavaScript com a página, leem a busca da própria loja com o mesmo extrator do Mizan para PC. As lojas gerais sempre entram, as especializadas só na categoria delas, e cada produto passa pelo mesmo filtro de compatibilidade das APIs. Imagens não são baixadas nessas páginas.
+
+Quando uma loja pede login ou confirmação de robô (o Mercado Livre faz isso sem conta), ela aparece em "pedem login" com o botão Entrar na loja. A loja abre dentro do Mizan, você entra uma vez, toca em Concluído e a busca roda de novo. A sessão fica no WebView do Mizan. Prazo da busca: 45 s.
+
+Medição em 11/12/2026, num navegador com perfil de WebView Android e perfil limpo: 19 de 25 lojas trouxeram produtos. Mercado Livre pediu confirmação; Google Shopping, Drogasil, Droga Raia, Sephora e Davines não retornaram itens. Ainda não foi testado num celular real.
+
 # Mizan 0.14.1-beta — camelinho e texto de desejos
 
 Frase acima, camelinho original visível e descrição abaixo, em uma coluna. Revisão em mobile/UX-REVIEW-0.14.1.md.

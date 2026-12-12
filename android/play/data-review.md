@@ -13,6 +13,7 @@ Este documento auxilia a preparação da política de privacidade e do formulár
 ## Comunicações com terceiros
 
 - As consultas de produtos são enviadas às lojas e fontes selecionadas por HTTPS. Esses terceiros recebem a requisição e os metadados normais de conexão, como endereço IP e User-Agent.
+- Ao buscar, WebViews internos e invisíveis abrem a página de busca das lojas sem catálogo público e leem só os campos do produto (nome, preço, link, foto, nota, vendedor). O termo buscado vai para a loja, como em qualquer busca nela.
 - O WebView abre páginas das lojas. Elas podem executar seus próprios recursos e práticas de dados, sujeitos às escolhas e configurações do usuário e às suas políticas.
 - Imagens de produtos, fontes tipográficas e outros recursos da interface podem ser carregados de domínios externos. Revisar a necessidade de servir fontes localmente antes do lançamento.
 - O aplicativo não possui servidor próprio de contas ou histórico nesta versão. Isso não equivale a ausência de comunicações com terceiros.

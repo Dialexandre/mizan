@@ -25,17 +25,17 @@ public final class MainActivity extends ComponentActivity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService http = Executors.newFixedThreadPool(2);
     private final ExecutorService searchHttp = Executors.newFixedThreadPool(6);
-    private final ArrayDeque<BrowserTask> queue = new ArrayDeque<>();
     private final List<SearchJob> searches = new ArrayList<>();
     private WebView app, browser;
     private LinearLayout root, browserPanel;
+    private FrameLayout stage;
+    private StoreReaders readers;
     private TextView address;
-    private BrowserTask current;
+    private String sessionStore;
     private LocalState state;
     private JSONObject registry;
     private boolean foreground;
     private LocationLookup locationLookup;
-    private Runnable timer;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved); locationLookup=new LocationLookup(this,http); state = LocalState.get(this); state.recover();
@@ -45,7 +45,9 @@ public final class MainActivity extends ComponentActivity {
             android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom); return insets;
         });
-        app = new WebView(this); secure(app); root.addView(app, new LinearLayout.LayoutParams(-1, 0, 1));
+        stage = new FrameLayout(this); root.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
+        app = new WebView(this); secure(app); app.setBackgroundColor(Color.rgb(246,245,239)); stage.addView(app, new FrameLayout.LayoutParams(-1, -1));
+        readers = new StoreReaders(this, stage, ui, 3);
         WebViewAssetLoader assets = new WebViewAssetLoader.Builder().addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
         app.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -93,16 +95,28 @@ public final class MainActivity extends ComponentActivity {
     private void createBrowser() {
         browserPanel = new LinearLayout(this); browserPanel.setOrientation(LinearLayout.VERTICAL); browserPanel.setBackgroundColor(Color.rgb(7,61,50));
         LinearLayout bar = new LinearLayout(this); bar.setGravity(Gravity.CENTER_VERTICAL); address = new TextView(this); address.setTextColor(Color.WHITE); address.setTextSize(12); address.setPadding(12,8,8,8); bar.addView(address, new LinearLayout.LayoutParams(0,-2,1));
-        Button read = new Button(this); read.setText("✓"); read.setContentDescription("Read products / Ler produtos / Leer productos"); read.setOnClickListener(v -> extract()); bar.addView(read, new LinearLayout.LayoutParams(56,-2));
-        Button skip = new Button(this); skip.setText("→"); skip.setContentDescription("Skip store / Pular loja / Saltar tienda"); skip.setOnClickListener(v -> finishBrowser(new JSONArray(), "skipped")); bar.addView(skip, new LinearLayout.LayoutParams(56,-2));
+        Button done = new Button(this); done.setText(local("Concluído","Done","")); done.setContentDescription(local("Voltar ao Mizan e buscar de novo","Back to Mizan and search again","")); done.setOnClickListener(v -> closeStoreSession(true)); bar.addView(done, new LinearLayout.LayoutParams(-2,-2));
         browserPanel.addView(bar); browser = new WebView(this); secure(browser);
         // Deliberately NO JavaScriptInterface or WebMessageListener on store pages.
         browserPanel.addView(browser, new LinearLayout.LayoutParams(-1,0,1));
         root.addView(browserPanel, new LinearLayout.LayoutParams(-1,0,1)); browserPanel.setVisibility(View.GONE);
         browser.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) { return !"https".equals(request.getUrl().getScheme()); }
-            @Override public void onPageFinished(WebView v, String url) { if (current == null) return; address.setText(current.store.optString("nome") + " · " + Uri.parse(url).getHost()); ui.postDelayed(() -> extract(), 1800); }
+            @Override public void onPageFinished(WebView v, String url) { if (sessionStore != null) address.setText(sessionStore + " · " + Uri.parse(url).getHost()); }
         });
+    }
+    /** Opens a store inside Mizan so the person can sign in or pass the store's robot check once; cookies stay in Mizan's WebView. */
+    private void openStoreSession(JSONObject store, String query) {
+        sessionStore = store.optString("nome");
+        address.setText(sessionStore + " · " + local("entre ou confirme e toque em Concluído","sign in or confirm, then tap Done",""));
+        stage.setVisibility(View.GONE); browserPanel.setVisibility(View.VISIBLE);
+        browser.onResume(); browser.loadUrl(query.isEmpty() ? "https://" + store.optString("host") : StoreReaders.searchUrl(store, query));
+    }
+    private void closeStoreSession(boolean searchAgain) {
+        if (sessionStore == null) return; sessionStore = null;
+        browser.stopLoading(); browser.loadUrl("about:blank"); CookieManager.getInstance().flush();
+        browserPanel.setVisibility(View.GONE); stage.setVisibility(View.VISIBLE);
+        if (searchAgain) app.evaluateJavascript("window.MizanStoreSessionClosed&&window.MizanStoreSessionClosed()", null);
     }
     private void handle(JSONObject m, JavaScriptReplyProxy reply) throws Exception {
         String id = m.optString("id"), cmd = m.optString("cmd"); JSONObject data = m.optJSONObject("data"); if (data == null) data = new JSONObject();
@@ -130,6 +144,13 @@ public final class MainActivity extends ComponentActivity {
                     http.submit(()->{try{respond(reply,id,"result",DirectStores.shipping(store,sku,seller,postal));}catch(Exception e){try{respond(reply,id,"error",new JSONObject().put("code","shipping_unavailable"));}catch(JSONException ignored){}}});break;
                 }
                 case "registry": respond(reply,id,"result",registry); break;
+                case "openStore": {
+                    if(!foreground)throw new IllegalStateException("store_unavailable");
+                    JSONObject chosen=null;JSONArray list=registry.getJSONArray("stores");for(int i=0;i<list.length();i++){JSONObject item=list.getJSONObject(i);if(item.optString("id").equals(data.optString("storeId")))chosen=item;}
+                    if(chosen==null)throw new IllegalArgumentException("store_unavailable");
+                    String q=data.optString("query").trim();if(q.length()>160)q=q.substring(0,160);
+                    openStoreSession(chosen,q);respond(reply,id,"result",new JSONObject().put("ok",true));break;
+                }
                 case "wallet": respond(reply,id,"result",state.wallet()); break;
                 case "settleSearch": state.settle(data.optString("ticket"),data.optBoolean("success")); respond(reply,id,"result",state.wallet()); break;
                 case "watches": respond(reply,id,"result",state.watches()); break;
@@ -161,18 +182,45 @@ public final class MainActivity extends ComponentActivity {
         String query = data.optString("query").trim(); if (query.length()<2 || query.length()>160 || !foreground) throw new IllegalArgumentException("invalid_query");
         if (searches.size()>=6) throw new IllegalStateException("too_many_searches");
         JSONArray stores = registry.getJSONArray("stores");
-        List<JSONObject> direct = new ArrayList<>(); JSONArray names = new JSONArray();
+        List<JSONObject> direct = new ArrayList<>(), pages = new ArrayList<>(); JSONArray names = new JSONArray();
         Set<String> categories = categoriesFor(query, data.optJSONArray("cats"));
-        for (int i=0;i<stores.length();i++) { JSONObject s=stores.getJSONObject(i); if (!s.isNull("api")) direct.add(s); }
+        for (int i=0;i<stores.length();i++) { JSONObject s=stores.getJSONObject(i); if (!s.isNull("api")) direct.add(s); else if (browserRelevant(s,categories)) pages.add(s); }
         direct.sort(Comparator.comparingInt(s->{try{return relevant(s,categories)?0:1;}catch(Exception ignored){return 1;}}));
+        // Big general stores first: they answer most searches and are the ones people check anyway.
+        pages.sort(Comparator.comparingInt(s->{JSONArray c=s.optJSONArray("cat");return c!=null&&c.toString().contains("\"geral\"")?0:1;}));
         final boolean includeUsed=data.optBoolean("includeUsed"),includeUnavailable=data.optBoolean("includeUnavailable",true);
         for (JSONObject s:direct) names.put(s.getString("nome"));
-        SearchJob job = new SearchJob(id,query,reply,state.reserve(),direct.size()); searches.add(job);job.deadline=()->job.finish(true);ui.postDelayed(job.deadline,35000);
+        for (JSONObject s:pages) names.put(s.getString("nome"));
+        SearchJob job = new SearchJob(id,query,reply,state.reserve(),direct.size()+pages.size()); searches.add(job);job.deadline=()->job.finish(true);ui.postDelayed(job.deadline,SEARCH_DEADLINE_MS);
         JSONArray categoryMeta = new JSONArray(); JSONArray categoryRegistry=registry.optJSONArray("categories");
         if(categoryRegistry!=null)for(int i=0;i<categoryRegistry.length();i++){JSONObject c=categoryRegistry.getJSONObject(i);if(categories.contains(c.getString("id")))categoryMeta.put(new JSONObject().put("id",c.getString("id")).put("nome",c.getString("nome")).put("icone",c.getString("icone")));}
-        respond(reply,id,"inicio",new JSONObject().put("termo",query).put("categorias",categoryMeta).put("lojas",names).put("totalLojas",stores.length()).put("pausadas",new JSONArray()).put("soAtalho",registry.getJSONArray("shortcuts")).put("catalogues",direct.size()).put("externalStores",stores.length()-direct.size()).put("prazoMs",35000));
+        respond(reply,id,"inicio",new JSONObject().put("termo",query).put("categorias",categoryMeta).put("lojas",names).put("totalLojas",stores.length()).put("pausadas",new JSONArray()).put("soAtalho",registry.getJSONArray("shortcuts")).put("catalogues",direct.size()+pages.size()).put("externalStores",0).put("prazoMs",SEARCH_DEADLINE_MS));
         for (JSONObject store:direct) job.tasks.add(searchHttp.submit(() -> { if(job.cancelled)return;JSONObject result = DirectStores.search(store,query,includeUsed,includeUnavailable); ui.post(() -> job.result(result)); }));
-        if (direct.isEmpty()) job.finish();
+        for (JSONObject store:pages) readers.submit(job,store,query,(s,items,error)->{ if(!job.cancelled) job.result(pageResult(s,items,error,query,includeUsed)); });
+        if (direct.isEmpty() && pages.isEmpty()) job.finish();
+    }
+    private static final int SEARCH_DEADLINE_MS = 45000;
+    /** Stores read through their web page: the general ones always, specialised ones only for their category. */
+    private boolean browserRelevant(JSONObject store, Set<String> categories) throws JSONException {
+        JSONArray cats=store.optJSONArray("cat");if(cats==null)return false;
+        // Same widening as the desktop: beauty also in pharmacies (and back), appliances also in home stores, sport also in fashion.
+        Set<String> wide=new HashSet<>(categories);
+        if(categories.contains("beleza"))wide.add("saude");if(categories.contains("saude"))wide.add("beleza");if(categories.contains("eletro"))wide.add("casa");if(categories.contains("esporte"))wide.add("moda");
+        for(int i=0;i<cats.length();i++){String c=cats.getString(i);if(c.equals("geral")||wide.contains(c))return true;}
+        // Without a recognised category, add the two broad catalogues the desktop also uses.
+        return categories.isEmpty() && (store.optString("id").equals("kabum")||store.optString("id").equals("havan"));
+    }
+    private JSONObject pageResult(JSONObject store, JSONArray items, String error, String query, boolean includeUsed) {
+        try {
+            JSONArray kept=new JSONArray();
+            for(int i=0;i<items.length();i++){JSONObject item=items.getJSONObject(i);String title=item.optString("nome")+(item.optBoolean("usado")?" usado":"");if(ProductMatcher.matches(title,query,includeUsed))kept.put(item);}
+            JSONObject r=new JSONObject().put("id",store.getString("id")).put("loja",store.getString("nome")).put("ok",error==null).put("itens",kept).put("lidos",items.length())
+                .put("curada",store.optBoolean("curada")).put("oficial",store.optBoolean("oficial")).put("comparador",store.optBoolean("comparador")).put("lojaCats",store.optJSONArray("cat"))
+                .put("fonte","pagina").put("verificadoEm",java.time.Instant.now().toString());
+            if(StoreReaders.NEEDS_VERIFICATION.equals(error)) r.put("verificar",true).put("erro",local("A loja pediu login ou confirmação. Entre uma vez pelo Mizan e ela passa a responder.","The store asked you to sign in or confirm. Do it once in Mizan and it will answer.",""));
+            else if(error!=null) r.put("erro",local("A loja não respondeu a tempo nesta consulta.","The store did not answer in time.",""));
+            return r;
+        } catch (JSONException e) { return new JSONObject(); }
     }
     private Set<String> categoriesFor(String query, JSONArray forced) throws JSONException {
         Set<String> result=new HashSet<>();
@@ -188,58 +236,15 @@ public final class MainActivity extends ComponentActivity {
     }
     private String normalize(String value){return java.text.Normalizer.normalize(value.toLowerCase(Locale.ROOT),java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","");}
     private String local(String pt,String en,String es){return state.language().equals("en")?en:pt;}
-    private void nextBrowser() {
-        if (current!=null || !foreground) return;
-        while (!queue.isEmpty()) { BrowserTask candidate=queue.remove(); if (!candidate.job.cancelled) { current=candidate; break; } }
-        if (current==null) { browserPanel.setVisibility(View.GONE); return; }
-        browserPanel.setVisibility(View.VISIBLE); address.setText(current.store.optString("nome"));
-        String q=current.job.query;
-        if (current.store.optBoolean("slugQuery")) q=java.text.Normalizer.normalize(q,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).trim().replaceAll("[^a-z0-9]+","-");
-        browser.loadUrl(DirectStores.queryUrl(current.store.optString("url"),q));
-        timer=() -> finishBrowser(new JSONArray(), "timeout_or_manual_verification"); ui.postDelayed(timer,45000);
-    }
-    private boolean storeHostMatches() {
-        if (current==null || browser.getUrl()==null) return false;
-        String host=Uri.parse(browser.getUrl()).getHost(), expected=current.store.optString("host");
-        return host!=null && (host.equals(expected) || host.endsWith("."+expected));
-    }
-    private void extract() {
-        if (current==null || !foreground || !storeHostMatches()) return;
-        BrowserTask task=current;
-        String script="(()=>{try{const text=(document.body?.innerText||'').slice(0,3000);if(/captcha|validateCaptcha|account-verification/.test(location.href)||/não sou um robô|nao sou um robo|verify you are human|confirme que você é humano/i.test(text))return JSON.stringify({manual:true});return JSON.stringify({items:"+task.store.optString("extractor")+"});}catch(e){return JSON.stringify({items:[]});}})()";
-        browser.evaluateJavascript(script, value -> {
-            if (current!=task) return;
-            try {
-                Object decoded=new JSONTokener(value).nextValue(); JSONObject response=new JSONObject(String.valueOf(decoded));
-                if (response.optBoolean("manual")) { if(timer!=null)ui.removeCallbacks(timer); address.setText(task.store.optString("nome")+" · Confirme na loja / Confirm in store / Confirma en tienda"); return; }
-                JSONArray raw=response.optJSONArray("items"), safe=new JSONArray();
-                if(raw!=null) for(int i=0;i<Math.min(24,raw.length());i++) {
-                    JSONObject item=raw.optJSONObject(i); if(item==null || item.optString("nome").length()>300 || item.optString("nome").isEmpty() || !DirectStores.safeLink(item.optString("url")))continue;
-                    double p=item.optDouble("preco",0); if(p<=0 || !Double.isFinite(p))continue;
-                    // Keep only catalogue fields; scripts, form data, cookies and navigation history never leave this WebView.
-                    JSONObject clean=new JSONObject(); for(String key:new String[]{"nome","preco","precoDe","parcelado","imagem","url","nota","avaliacoes","vendedor","patrocinado","frete","lojaReal","usado"})if(item.has(key))clean.put(key,item.get(key));
-                    if(!DirectStores.safeLink(clean.optString("imagem")))clean.put("imagem",JSONObject.NULL);
-                    safe.put(clean);
-                }
-                if(safe.length()>0)finishBrowser(safe,null); else ui.postDelayed(() -> {if(current==task)extract();},2500);
-            }catch(Exception ignored){}
-        });
-    }
-    private void finishBrowser(JSONArray items, String error) {
-        if(current==null)return; BrowserTask task=current; current=null; if(timer!=null)ui.removeCallbacks(timer); browser.stopLoading();
-        try { JSONObject r=new JSONObject().put("id",task.store.getString("id")).put("loja",task.store.getString("nome")).put("ok",items.length()>0).put("itens",items).put("curada",task.store.optBoolean("curada")).put("oficial",task.store.optBoolean("oficial")).put("comparador",task.store.optBoolean("comparador")).put("lojaCats",task.store.optJSONArray("cat")).put("verificadoEm",java.time.Instant.now().toString()); if(error!=null)r.put("erro",local("A loja não retornou produtos nesta consulta. Tente novamente ou confira na loja.","This store did not return products. Try again or check in store.","La tienda no devolvió productos. Intenta de nuevo o revisa la tienda.")); task.job.result(r); } catch(Exception ignored){}
-        nextBrowser();
-    }
     private final class SearchJob {
         final String id,query,ticket; final JavaScriptReplyProxy reply; final AtomicInteger remaining; final long started=System.currentTimeMillis(); int offers; volatile boolean cancelled;final List<Future<?>> tasks=new ArrayList<>();Runnable deadline;
-        SearchJob(String i,String q,JavaScriptReplyProxy r,String t,int total){id=i;query=q;reply=r;ticket=t;remaining=new AtomicInteger(total);}
+        final int total;SearchJob(String i,String q,JavaScriptReplyProxy r,String t,int total){id=i;query=q;reply=r;ticket=t;this.total=total;remaining=new AtomicInteger(total);}
         void result(JSONObject result){if(cancelled)return; offers+=result.optJSONArray("itens")==null?0:result.optJSONArray("itens").length();respond(reply,id,"loja",result);if(remaining.decrementAndGet()==0)finish();}
         void finish(){finish(false);}
-        void finish(boolean timedOut){if(cancelled)return; cancelled=true;cleanup();if(offers==0)state.settle(ticket,false);try{respond(reply,id,"fim",new JSONObject().put("timedOut",timedOut).put("responded",tasks.size()-remaining.get()).put("ms",System.currentTimeMillis()-started).put("ofertas",offers).put("ticket",ticket).put("wallet",state.wallet()));}catch(Exception ignored){} searches.remove(this);}
-        void cleanup(){if(deadline!=null)ui.removeCallbacks(deadline);for(Future<?> task:tasks)if(!task.isDone())task.cancel(true);}
-        void cancel(){if(cancelled)return;cancelled=true;cleanup();state.settle(ticket,false);searches.remove(this);if(current!=null&&current.job==this){current=null;if(timer!=null)ui.removeCallbacks(timer);browser.stopLoading();nextBrowser();}try{respond(reply,id,"fim",new JSONObject().put("cancelled",true).put("ofertas",offers));}catch(Exception ignored){}}
+        void finish(boolean timedOut){if(cancelled)return; cancelled=true;cleanup();if(offers==0)state.settle(ticket,false);try{respond(reply,id,"fim",new JSONObject().put("timedOut",timedOut).put("responded",total-remaining.get()).put("ms",System.currentTimeMillis()-started).put("ofertas",offers).put("ticket",ticket).put("wallet",state.wallet()));}catch(Exception ignored){} searches.remove(this);}
+        void cleanup(){if(deadline!=null)ui.removeCallbacks(deadline);for(Future<?> task:tasks)if(!task.isDone())task.cancel(true);readers.cancel(this);}
+        void cancel(){if(cancelled)return;cancelled=true;cleanup();state.settle(ticket,false);searches.remove(this);try{respond(reply,id,"fim",new JSONObject().put("cancelled",true).put("ofertas",offers));}catch(Exception ignored){}}
     }
-    private final class BrowserTask {final SearchJob job;final JSONObject store;BrowserTask(SearchJob j,JSONObject s){job=j;store=s;}}
     private void openExternal(Uri uri){try{startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}catch(ActivityNotFoundException ignored){}}
     private void deliverIntent(Intent intent){
         if(intent==null||app==null)return;
@@ -248,9 +253,9 @@ public final class MainActivity extends ComponentActivity {
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);deliverIntent(intent);}
     @Override protected void onStart(){super.onStart();foreground=true;}
-    @Override protected void onStop(){foreground=false;if(locationLookup!=null)locationLookup.cancel();for(SearchJob j:new ArrayList<>(searches))j.cancel();queue.clear();if(browser!=null)browser.onPause();super.onStop();}
-    @Override protected void onResume(){super.onResume();if(browser!=null)browser.onResume();}
+    @Override protected void onStop(){foreground=false;if(locationLookup!=null)locationLookup.cancel();for(SearchJob j:new ArrayList<>(searches))j.cancel();if(readers!=null){readers.cancelAll();readers.pause();}if(browser!=null)browser.onPause();super.onStop();}
+    @Override protected void onResume(){super.onResume();if(browser!=null)browser.onResume();if(readers!=null)readers.resume();}
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==12&&locationLookup!=null)locationLookup.permissionResult();}
-    @Override protected void onDestroy(){for(SearchJob j:new ArrayList<>(searches))j.cancel();http.shutdownNow();searchHttp.shutdownNow();if(browser!=null)browser.destroy();if(app!=null)app.destroy();super.onDestroy();}
-    private void handleBack(){if(current!=null){finishBrowser(new JSONArray(),"skipped");return;}if(app!=null){app.evaluateJavascript("Boolean(window.MizanBack&&window.MizanBack())",value->{if(!"true".equals(value))finish();});return;}finish();}
+    @Override protected void onDestroy(){for(SearchJob j:new ArrayList<>(searches))j.cancel();http.shutdownNow();searchHttp.shutdownNow();if(readers!=null)readers.destroy();if(browser!=null)browser.destroy();if(app!=null)app.destroy();super.onDestroy();}
+    private void handleBack(){if(sessionStore!=null){closeStoreSession(false);return;}if(app!=null){app.evaluateJavascript("Boolean(window.MizanBack&&window.MizanBack())",value->{if(!"true".equals(value))finish();});return;}finish();}
 }
