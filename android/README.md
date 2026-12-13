@@ -1,3 +1,17 @@
+# Mizan 0.16.0-beta — busca inteligente: "era isto ou isto?"
+
+**Pergunta quando a busca é ambígua.** Quando as ofertas que chegaram se dividem em grupos realmente diferentes, o Mizan pergunta qual deles você procura. A ordem é: tipo de produto, para quem (cão ou gato, masculino ou feminino, infantil), marca, modelo ("JBL Tune 520BT, 720BT ou 770NC?") e tamanho ("280 ml ou 250 ml?"). Cada opção mostra quantas ofertas tem, a faixa de preço e uma foto. Escolher filtra na hora; "Buscar mais deste" refaz a busca nas lojas só daquele grupo; "Ver tudo" desfaz. A pergunta só aparece quando a divisão existe nos resultados: dois grupos ou mais, cobrindo boa parte das ofertas. Nada é inventado.
+
+**"Entendi: Celular. Era isso?"** Nomes de linha como galaxy, redmi e pixel são lidos como celular. Agora o app oferece na hora Relógio, Tablet, Fone e Notebook da mesma linha.
+
+**"Você quis dizer…?"** Uma busca sem resultado com erro de digitação ("protetor solr", "furadera") sugere a grafia certa a partir dos termos das categorias.
+
+**Alerta de preço fora do padrão.** Uma oferta nova que custa menos da metade do preço típico do mesmo modelo e tamanho, entre pelo menos 4 ofertas, ganha um aviso para conferir vendedor, modelo, tamanho e originalidade. O alerta não compara produtos diferentes e não marca loja oficial da marca. Em buscas reais, a regra anterior marcava errado o Mizuno Goya na loja oficial e fones baratos em "fone bluetooth"; a regra atual não marca nenhum dos dois.
+
+**Mais lojas.** 21 lojas novas pela API pública VTEX: Davines (antes pelo navegador), Dermage, Extrafarma, Drogaleste, Max Titanium, Probiótica, Nutrify, Casa&Vídeo, Le Biscuit, Mondial, Quero-Quero, Telhanorte, Obabox, FARM Rio, Animale, Kipling, Vivara, Track&Field, New Balance, Fila e Under Armour. Agora são 54 lojas por API e 24 pelo navegador. O leitor da Centauro passa a usar os dados estruturados da página: 31 produtos em vez de 4, e sem o banner "Crianças Ano Novo". O captcha do Google Shopping vira "pedem login". Drogasil, Droga Raia e Sephora recusam leitura automática (Akamai "Access Denied") e aparecem como "Recusou leitura · abrir loja", sem tentativa de burlar o bloqueio.
+
+Ofertas lidas pelas páginas passam a ter a Conferência Mizan (domínio do link e resposta recente). Ainda não foi testado num celular real.
+
 # Mizan 0.15.0-beta — a busca entra nas lojas
 
 A busca do app passa a abrir as lojas que não têm catálogo público: Mercado Livre, Amazon, Americanas, Carrefour, KaBuM!, Zoom, Pichau, Terabyte, Kalunga, O Boticário, Panvel, Leroy Merlin, MadeiraMadeira, Mobly, Havan, Nike, Centauro, Decathlon, Petz e Petlove. Antes, essas 25 lojas apareciam só no diretório e nunca eram consultadas. Três navegadores internos, sem ponte de JavaScript com a página, leem a busca da própria loja com o mesmo extrator do Mizan para PC. As lojas gerais sempre entram, as especializadas só na categoria delas, e cada produto passa pelo mesmo filtro de compatibilidade das APIs. Imagens não são baixadas nessas páginas.

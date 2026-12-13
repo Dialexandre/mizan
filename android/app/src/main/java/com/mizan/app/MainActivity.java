@@ -213,11 +213,12 @@ public final class MainActivity extends ComponentActivity {
     private JSONObject pageResult(JSONObject store, JSONArray items, String error, String query, boolean includeUsed) {
         try {
             JSONArray kept=new JSONArray();
-            for(int i=0;i<items.length();i++){JSONObject item=items.getJSONObject(i);String title=item.optString("nome")+(item.optBoolean("usado")?" usado":"");if(ProductMatcher.matches(title,query,includeUsed))kept.put(item);}
+            for(int i=0;i<items.length();i++){JSONObject item=items.getJSONObject(i);String title=item.optString("nome")+(item.optBoolean("usado")?" usado":"");if(ProductMatcher.matches(title,query,includeUsed))kept.put(item.put("sourceHost",StoreReaders.site(store.optString("host"))));}
             JSONObject r=new JSONObject().put("id",store.getString("id")).put("loja",store.getString("nome")).put("ok",error==null).put("itens",kept).put("lidos",items.length())
                 .put("curada",store.optBoolean("curada")).put("oficial",store.optBoolean("oficial")).put("comparador",store.optBoolean("comparador")).put("lojaCats",store.optJSONArray("cat"))
-                .put("fonte","pagina").put("verificadoEm",java.time.Instant.now().toString());
+                .put("fonte","pagina").put("catalogueChecked",error==null).put("verificadoEm",java.time.Instant.now().toString());
             if(StoreReaders.NEEDS_VERIFICATION.equals(error)) r.put("verificar",true).put("erro",local("A loja pediu login ou confirmação. Entre uma vez pelo Mizan e ela passa a responder.","The store asked you to sign in or confirm. Do it once in Mizan and it will answer.",""));
+            else if(StoreReaders.BLOCKED.equals(error)) r.put("bloqueada",true).put("erro",local("A loja recusou a leitura automática nesta rede. Abra a loja para conferir.","The store refused automated reading on this network. Open the store to check.",""));
             else if(error!=null) r.put("erro",local("A loja não respondeu a tempo nesta consulta.","The store did not answer in time.",""));
             return r;
         } catch (JSONException e) { return new JSONObject(); }

@@ -366,7 +366,6 @@ export const LOJAS_AO_VIVO = [
     // beleza e farmácia
     { id: 'kscosmeticos', nativeApi: 'ks-html', nome: 'KS Cosméticos', cat: ['beleza'], pausaMs: 2000, url: (q) => `https://kscosmeticos.com.br/produtos?q=${encodeURIComponent(q)}` },
     { id: 'boticario', nome: 'O Boticário', cat: ['beleza'], oficial: true, pausaMs: 2500, url: (q) => `https://www.boticario.com.br/busca?q=${encodeURIComponent(q)}` },
-    { id: 'davines', nome: 'Davines Brasil', cat: ['beleza'], oficial: true, pausaMs: 2000, url: (q) => `https://www.davines.com.br/search/?q=${encodeURIComponent(q)}` },
     { id: 'sephora', nome: 'Sephora', cat: ['beleza'], pausaMs: 2000, url: (q) => `https://www.sephora.com.br/search?q=${encodeURIComponent(q)}` },
     { id: 'belezanaweb', nativeApi: 'blw-html', nome: 'Beleza na Web', cat: ['beleza'], pausaMs: 2000, url: (q) => `https://www.belezanaweb.com.br/busca?q=${encodeURIComponent(q)}` },
     { id: 'drogasil', nome: 'Drogasil', cat: ['saude', 'beleza'], pausaMs: 4000, url: (q) => `https://www.drogasil.com.br/search?w=${encodeURIComponent(q)}` },
@@ -379,12 +378,41 @@ export const LOJAS_AO_VIVO = [
     { id: 'havan', nome: 'Havan', cat: ['casa', 'eletro'], pausaMs: 2000, url: (q) => `https://www.havan.com.br/catalogsearch/result/?q=${encodeURIComponent(q)}` },
     // moda e esporte
     { id: 'nike', nome: 'Nike', cat: ['moda', 'esporte'], oficial: true, pausaMs: 2500, url: (q) => `https://www.nike.com.br/nav?busca=${encodeURIComponent(q)}` },
-    { id: 'centauro', nome: 'Centauro', cat: ['esporte', 'moda'], pausaMs: 2500, url: (q) => `https://www.centauro.com.br/busca/${slug(q)}` },
+    {
+      id: 'centauro', nome: 'Centauro', cat: ['esporte', 'moda'], pausaMs: 2500, url: (q) => `https://www.centauro.com.br/busca/${slug(q)}`,
+      // A vitrine visual mistura banners com produtos; os dados estruturados (schema.org Product) trazem só produtos.
+      // Eles não têm link: o link vem do cartão cujo endereço termina no código do modelo (mpn) e, se der, na cor (resto do sku).
+      extrair: () => {
+        const produtos = [...document.querySelectorAll('script[type="application/ld+json"]')].flatMap((s) => {
+          try { const j = JSON.parse(s.textContent); return (Array.isArray(j) ? j : [j]).filter((x) => x && x['@type'] === 'Product'); } catch { return []; }
+        });
+        const links = [...document.querySelectorAll('a[href*=".html"]')];
+        const vistos = new Set();
+        return produtos.map((p) => {
+          const mpn = String(p.mpn || '').toLowerCase();
+          if (!mpn || vistos.has(mpn + p.sku)) return null;
+          const cor = String(p.sku || '').slice(mpn.length);
+          const doModelo = links.filter((a) => a.pathname.toLowerCase().endsWith(`-${mpn}.html`));
+          const a = doModelo.find((l) => cor && new URLSearchParams(l.search).get('cor') === cor) || doModelo[0];
+          if (!a) return null;
+          vistos.add(mpn + p.sku);
+          const o = p.offers || {};
+          const preco = Number(o.lowPrice ?? o.price) || null;
+          const r = p.aggregateRating || {};
+          return {
+            nome: p.name, preco, precoDe: Number(o.highPrice) > preco ? Number(o.highPrice) : null,
+            imagem: (Array.isArray(p.image) ? p.image[0] : p.image) || null, url: a.href,
+            nota: Number(r.ratingValue) || null, avaliacoes: Number(r.reviewCount || r.ratingCount) || null,
+            vendedor: null, marca: p.brand?.name || null, patrocinado: false, frete: null,
+          };
+        }).filter(Boolean);
+      },
+    },
     { id: 'decathlon', nome: 'Decathlon', cat: ['esporte'], pausaMs: 2500, url: (q) => `https://www.decathlon.com.br/pesquisa/?q=${encodeURIComponent(q)}` },
     // pet
     { id: 'petz', nome: 'Petz', cat: ['pet'], pausaMs: 2000, url: (q) => `https://www.petz.com.br/busca?q=${encodeURIComponent(q)}` },
     { id: 'petlove', nome: 'Petlove', cat: ['pet'], pausaMs: 2000, url: (q) => `https://www.petlove.com.br/busca?q=${encodeURIComponent(q)}` },
-  ].map((l) => ({ ...l, curada: true, extrair: cartoesGenericos })),
+  ].map((l) => ({ ...l, curada: true, extrair: cartoesGenericos, ...(l.extrair && { extrair: l.extrair }) })),
 
   // ---------- lojas VTEX: busca pública oficial, sem abrir navegador (rápido) ----------
   ...[
@@ -392,12 +420,20 @@ export const LOJAS_AO_VIVO = [
     ['epoca', 'Época Cosméticos', 'www.epocacosmeticos.com.br', ['beleza']],
     ['oceane', 'Océane', 'www.oceane.com.br', ['beleza'], true],
     ['creamy', 'Creamy', 'www.creamy.com.br', ['beleza'], true],
+    ['davines', 'Davines Brasil', 'www.davines.com.br', ['beleza'], true],
+    ['dermage', 'Dermage', 'www.dermage.com.br', ['beleza', 'saude'], true],
     // farmácia
     ['drogariasp', 'Drogaria São Paulo', 'www.drogariasaopaulo.com.br', ['saude', 'beleza']],
     ['paguemenos', 'Pague Menos', 'www.paguemenos.com.br', ['saude', 'beleza']],
     ['pacheco', 'Drogarias Pacheco', 'www.drogariaspacheco.com.br', ['saude', 'beleza']],
     ['venancio', 'Drogaria Venancio', 'www.drogariavenancio.com.br', ['saude', 'beleza']],
     ['farmaciasapp', 'Farmácias App', 'www.farmaciasapp.com.br', ['saude']],
+    ['extrafarma', 'Extrafarma', 'www.extrafarma.com.br', ['saude', 'beleza']],
+    ['drogaleste', 'Drogaleste', 'www.drogaleste.com.br', ['saude', 'beleza']],
+    // suplementos (lojas oficiais das marcas)
+    ['maxtitanium', 'Max Titanium', 'www.maxtitanium.com.br', ['saude'], true],
+    ['probiotica', 'Probiótica', 'www.probiotica.com.br', ['saude'], true],
+    ['nutrify', 'Nutrify', 'www.nutrify.com.br', ['saude'], true],
     // casa e eletro (várias são lojas oficiais das marcas)
     ['brastemp', 'Brastemp', 'www.brastemp.com.br', ['casa', 'eletro'], true],
     ['consul', 'Consul', 'www.consul.com.br', ['casa', 'eletro'], true],
@@ -406,11 +442,18 @@ export const LOJAS_AO_VIVO = [
     ['arno', 'Arno', 'www.arno.com.br', ['casa', 'eletro'], true],
     ['britania', 'Britânia', 'www.britania.com.br', ['casa', 'eletro', 'eletronicos'], true],
     ['webcontinental', 'WebContinental', 'www.webcontinental.com.br', ['casa', 'eletro', 'eletronicos']],
+    ['casaevideo', 'Casa&Vídeo', 'www.casaevideo.com.br', ['casa', 'eletro', 'eletronicos']],
+    ['lebiscuit', 'Le Biscuit', 'www.lebiscuit.com.br', ['casa', 'eletro', 'eletronicos', 'infantil']],
+    ['mondial', 'Mondial', 'www.mondial.com.br', ['casa', 'eletro'], true],
+    // construção e ferramentas
+    ['queroquero', 'Quero-Quero', 'www.queroquero.com.br', ['ferramentas', 'casa', 'eletro', 'moveis']],
+    ['telhanorte', 'Telhanorte', 'www.telhanorte.com.br', ['ferramentas', 'casa']],
     // eletrônicos
     ['trocafone', 'Trocafone', 'www.trocafone.com.br', ['eletronicos']],
     ['philco', 'Philco', 'www.philco.com.br', ['eletronicos', 'eletro'], true],
     ['motorola', 'Motorola', 'www.motorola.com.br', ['eletronicos'], true],
     ['ibyte', 'iByte', 'www.ibyte.com.br', ['eletronicos']],
+    ['obabox', 'Obabox', 'www.obabox.com.br', ['eletronicos', 'eletro']],
     // moda e esporte
     ['cea', 'C&A', 'www.cea.com.br', ['moda']],
     ['hering', 'Hering', 'www.hering.com.br', ['moda'], true],
@@ -418,6 +461,14 @@ export const LOJAS_AO_VIVO = [
     ['mizuno', 'Mizuno', 'www.mizuno.com.br', ['esporte', 'moda'], true],
     ['asics', 'Asics', 'www.asics.com.br', ['esporte', 'moda'], true],
     ['osklen', 'Osklen', 'www.osklen.com.br', ['moda'], true],
+    ['farmrio', 'FARM Rio', 'www.farmrio.com.br', ['moda'], true],
+    ['animale', 'Animale', 'www.animale.com.br', ['moda'], true],
+    ['kipling', 'Kipling', 'www.kipling.com.br', ['moda'], true],
+    ['vivara', 'Vivara', 'www.vivara.com.br', ['moda'], true],
+    ['tf', 'Track&Field', 'www.tf.com.br', ['esporte', 'moda']],
+    ['newbalance', 'New Balance', 'www.newbalance.com.br', ['esporte', 'moda'], true],
+    ['fila', 'Fila', 'www.fila.com.br', ['esporte', 'moda'], true],
+    ['underarmour', 'Under Armour', 'www.underarmour.com.br', ['esporte', 'moda'], true],
     // pet, infantil, mercado
     ['cobasi', 'Cobasi', 'www.cobasi.com.br', ['pet']],
     ['rihappy', 'Ri Happy', 'www.rihappy.com.br', ['infantil']],
@@ -469,7 +520,7 @@ export async function buscarNaLoja(ctx, loja, termo, { limite = 12, timeout = 40
     }
     const status = resp?.status() ?? 0;
     const urlFinal = page.url();
-    if (/account-verification|captcha|validateCaptcha/i.test(urlFinal)) {
+    if (/account-verification|captcha|validateCaptcha|google\.[a-z.]+\/sorry\//i.test(urlFinal)) {
       return { loja: loja.nome, id: loja.id, ok: false, verificar: true, erro: 'a loja pediu para confirmar que você não é robô', ms: Date.now() - t0, itens: [] };
     }
     if (status >= 400) {

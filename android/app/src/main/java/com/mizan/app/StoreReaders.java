@@ -19,6 +19,7 @@ final class StoreReaders {
 
     static final String NEEDS_VERIFICATION = "needs_verification";
     static final String TIMEOUT = "timeout";
+    static final String BLOCKED = "blocked";
     private static final long PAGE_DEADLINE_MS = 20000, FIRST_READ_MS = 1200, READ_EVERY_MS = 1500;
 
     private static final class Task {
@@ -97,13 +98,15 @@ final class StoreReaders {
         if (r.task != task || task == null) return;
         if (!hostMatches(r.view.getUrl(), task.store.optString("host"))) { retryOrStop(r, task); return; }
         String script = "(()=>{try{const text=(document.body?.innerText||'').slice(0,3000);"
-            + "if(/captcha|validateCaptcha|account-verification/.test(location.href)||/não sou um robô|nao sou um robo|verify you are human|confirme que você é humano/i.test(text))return JSON.stringify({manual:true});"
+            + "if(/captcha|validateCaptcha|account-verification|google\\.[a-z.]+\\/sorry\\//.test(location.href)||/não sou um robô|nao sou um robo|verify you are human|confirme que você é humano/i.test(text))return JSON.stringify({manual:true});"
+            + "if(/^Access Denied$|^Attention Required|^Just a moment/i.test(document.title))return JSON.stringify({blocked:true});"
             + "return JSON.stringify({items:" + task.store.optString("extractor") + "});}catch(e){return JSON.stringify({items:[]});}})()";
         r.view.evaluateJavascript(script, value -> {
             if (r.task != task) return;
             try {
                 JSONObject response = new JSONObject(String.valueOf(new JSONTokener(value).nextValue()));
                 if (response.optBoolean("manual")) { finish(r, task, new JSONArray(), NEEDS_VERIFICATION); return; }
+                if (response.optBoolean("blocked")) { finish(r, task, new JSONArray(), BLOCKED); return; }
                 JSONArray safe = sanitize(response.optJSONArray("items"));
                 if (safe.length() > 0) { finish(r, task, safe, null); return; }
             } catch (Exception ignored) { }
