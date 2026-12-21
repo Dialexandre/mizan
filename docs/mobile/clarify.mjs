@@ -1,7 +1,7 @@
 // "Era isto ou isto?": quando as ofertas encontradas se dividem em grupos claramente diferentes
 // (tipo de produto, para quem, marca, modelo, tamanho), o Mizan pergunta qual deles a pessoa procura.
 // Só pergunta quando a divisão é real nos resultados; nunca inventa opção que não veio das lojas.
-import { productText, describeIntent } from './product-match.mjs';
+import { productText, describeIntent, parseSearchQuery } from './product-match.mjs';
 import { reportedPrice } from './offer-price.mjs';
 import { displayPhoto } from './offer-media.mjs';
 
@@ -178,19 +178,13 @@ export function choiceQuery(query, choice) {
 }
 
 /** "Você quis dizer…?" for a search that found nothing: closest known words, one typo per long word. */
-export function didYouMean(query, vocabulary = []) {
-  const q = productText(query).split(' ').filter(Boolean);
-  if (!q.length) return null;
-  const known = new Set(vocabulary.flatMap((t) => productText(t).split(' ')).filter((w) => w.length >= 3));
-  let changed = false;
-  const fixed = q.map((w) => {
-    if (known.has(w) || w.length < 4 || /\d/.test(w)) return w;
-    let best = null, bestDistance = 3;
-    for (const k of known) { if (Math.abs(k.length - w.length) > 2) continue; const d = distance(w, k); if (d < bestDistance) { best = k; bestDistance = d; } }
-    if (best && bestDistance <= (w.length >= 7 ? 2 : 1)) { changed = true; return best; }
-    return w;
-  });
-  return changed ? fixed.join(' ') : null;
+export function didYouMean(query, vocabulary = [], allowModelProposal=false) {
+ const known=new Set(vocabulary.flatMap(t=>[...productText(t).split(' '),...String(t).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().split(/[^a-z0-9]+/)]).filter(w=>w.length>=3));let changed=0;const meaningful=new Set(parseSearchQuery(query).text.split(' '));
+ const raw=String(query||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+ const corrected=raw.replace(/[a-z0-9]+/g,w=>{if(!meaningful.has(w)&&!meaningful.has(productText(w))&&!meaningful.has(describeIntent(w).text)||known.has(productText(w))||known.has(w)||w.length<4||(/\d/.test(w)&&!(allowModelProposal&&/[a-z]/.test(w)&&meaningful.size>=3))||describeIntent(w).text===w&&(describeIntent(w).accessory||describeIntent(w).kind))return w;
+  let candidates=[];for(const k of known){if((/\d/.test(k)&&!allowModelProposal)||Math.abs(k.length-w.length)>1)continue;if(distance(w,k)===1)candidates.push(k);}
+  if(candidates.length===1){changed++;return candidates[0];}return w;});
+ return changed>0&&changed<=2?corrected:null;
 }
 
 function distance(a, b) {

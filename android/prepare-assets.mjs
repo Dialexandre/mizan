@@ -8,6 +8,7 @@ const dest = resolve(root, 'app/build/generated/mizanAssets');
 await mkdir(dest, { recursive: true });
 await cp(resolve(root, '../docs'), dest, { recursive: true });
 const registry = LOJAS_AO_VIVO.map((s) => ({
+  accessMode: (s.nativeApi || s.api) ? 'catalogue' : 'page_reader',
   id: s.id, nome: s.nome, cat: s.cat, curada: !!s.curada, oficial: !!s.oficial, comparador: !!s.comparador,
   host: new URL(s.url('mizan')).hostname.replace(/^www\./, ''),
   url: s.url('mizannativequerytoken'), api: s.nativeApi || s.api || null, apiUrl: s.nativeApi ? s.url('mizannativequerytoken') : s.apiUrl?.('mizannativequerytoken') || null,

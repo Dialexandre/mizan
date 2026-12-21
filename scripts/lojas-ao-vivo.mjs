@@ -455,6 +455,10 @@ export const LOJAS_AO_VIVO = [
     ['ibyte', 'iByte', 'www.ibyte.com.br', ['eletronicos']],
     ['obabox', 'Obabox', 'www.obabox.com.br', ['eletronicos', 'eletro']],
     // moda e esporte
+    ['aramis', 'Aramis / Urban', 'www.aramis.com.br', ['moda'], true],
+    ['malwee', 'Malwee / Basicamente', 'www.malwee.com.br', ['moda'], true],
+    ['columbia', 'Columbia Brasil', 'www.columbiasportswear.com.br', ['moda', 'esporte'], true],
+    ['thenorthface', 'The North Face Brasil', 'www.thenorthface.com.br', ['moda', 'esporte'], true],
     ['cea', 'C&A', 'www.cea.com.br', ['moda']],
     ['hering', 'Hering', 'www.hering.com.br', ['moda'], true],
     ['olympikus', 'Olympikus', 'www.olympikus.com.br', ['esporte', 'moda'], true],
@@ -483,6 +487,8 @@ export const LOJAS_AO_VIVO = [
   // ---------- lojas Shopify: busca pública oficial ----------
   ...[
     ['insider', 'Insider', 'www.insiderstore.com.br', ['moda'], true],
+    ['minimalclub', 'Minimal Club', 'minimalclub.com.br', ['moda'], true],
+    ['uvline', 'UV.LINE', 'www.uvline.com.br', ['moda', 'esporte'], true],
     ['sallve', 'Sallve', 'www.sallve.com.br', ['beleza'], true],
   ].map(([id, nome, host, cat, oficial]) => ({
     id, nome, cat, oficial: !!oficial, curada: true, api: 'shopify', host,

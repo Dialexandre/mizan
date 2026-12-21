@@ -56,7 +56,9 @@ test('did-you-mean fixes one typo per word from known terms and leaves correct s
 });
 
 test('a new offer far below the same item gets a safety note; used offers and small groups do not', () => {
-  const items = [offer('Fone JBL Tune 520BT', 249), offer('Fone JBL Tune 520BT Azul', 259), offer('Fone JBL Tune 520BT Preto', 239), offer('Fone JBL Tune 520BT Branco', 255), offer('Fone JBL Tune 520BT', 89)];
+  // Desde a 0.21 o alerta só compara ofertas com condição "novo" confirmada e de pelo menos 3 vendedores.
+  const novo = (vendedor) => ({ condition: { type: 'new' }, vendedor });
+  const items = [offer('Fone JBL Tune 520BT', 249, novo('A')), offer('Fone JBL Tune 520BT Azul', 259, novo('B')), offer('Fone JBL Tune 520BT Preto', 239, novo('C')), offer('Fone JBL Tune 520BT Branco', 255, novo('D')), offer('Fone JBL Tune 520BT', 89, novo('E'))];
   const alerts = priceAlerts(items, 'jbl tune');
   assert.equal(alerts.size, 1);
   const alert = alerts.get(offerKey(items[4]));
