@@ -4,7 +4,7 @@ Nada foi enviado ao Google Play Console. Não houve criação de conta, pagament
 
 ## Situação em 20/12/2026
 
-- Chave de upload criada fora do repositório (`%USERPROFILE%\mizan-chave-upload`, alias `mizan-upload`, PKCS12, válida até 2054). SHA-256 do certificado: `0B:66:CF:30:75:96:25:37:96:E6:1D:7D:3E:09:83:D7:5D:68:29:76:9A:9D:2A:FB:AF:DD:FD:99:4D:1B:A5:FE`.
+- Chave de upload criada fora do repositório (`%USERPROFILE%\mizan-chave-upload`, alias `mizan-upload`, PKCS12, válida até 2054). SHA-256 do certificado: `12:E1:B6:4E:0F:71:70:8F:AE:30:7D:FE:7D:15:49:26:0F:1D:97:CE:BD:F9:00:8D:F9:E1:40:56:F0:65:B1:A1`.
 - Pipeline de publicação: `.github/workflows/play.yml` (testes → `.aab` assinado → envio à trilha escolhida). Passo a passo completo em `PUBLICAR.md`; respostas do Console em `respostas-console.md`.
 - Política de privacidade: `docs/privacidade.html`, publicada em https://dialexandre.github.io/mizan/privacidade.html, com link nas configurações do app.
 - Conta no Play Console: ainda não criada.

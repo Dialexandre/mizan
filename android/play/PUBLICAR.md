@@ -4,7 +4,7 @@ Pipeline: `.github/workflows/play.yml` roda os testes, gera o `.aab` assinado co
 
 Marcação: **[você]** só o titular da conta pode fazer · **[Claude]** pode ser feito aqui.
 
-## 1. Chave de upload no GitHub (uma vez)
+## 1. Chave de upload no GitHub (uma vez) — feito em 21/12/2026
 
 A chave já existe em `%USERPROFILE%\mizan-chave-upload` (faça uma cópia de segurança). No PowerShell:
 
@@ -25,7 +25,7 @@ Get-Content "$env:USERPROFILE\mizan-chave-upload\senha.txt" -Raw | gh secret set
 4. **[você]** Criar app: nome "Mizan — pese antes de comprar", idioma padrão Português (Brasil), App, Gratuito.
 5. **[você + Claude]** Preencher "Configurar o app" com as respostas prontas em `respostas-console.md` (gerado pelo Claude): política de privacidade `https://dialexandre.github.io/mizan/privacidade.html`, acesso ao app (sem login), anúncios (não), classificação de conteúdo, público-alvo (18+ recomendado), segurança dos dados, app de notícias (não), categoria Compras.
 6. **[você + Claude]** Página da loja: textos de `store-listings.json`, ícone 512×512, imagem de destaque 1024×500 e pelo menos 2 capturas de tela de celular.
-7. **[você]** Na primeira vez, subir manualmente o `.aab` (artefato `mizan-play-bundle-*` do Actions) em **Testar → Teste interno**. A Play ativa a "Assinatura de apps do Google Play" e registra a chave de upload. (SHA-256 esperado do certificado: `0B:66:CF:30:75:96:25:37:96:E6:1D:7D:3E:09:83:D7:5D:68:29:76:9A:9D:2A:FB:AF:DD:FD:99:4D:1B:A5:FE`.)
+7. **[você]** Na primeira vez, subir manualmente o `.aab` (artefato `mizan-play-bundle-*` do Actions) em **Testar → Teste interno**. A Play ativa a "Assinatura de apps do Google Play" e registra a chave de upload. (SHA-256 esperado do certificado: `12:E1:B6:4E:0F:71:70:8F:AE:30:7D:FE:7D:15:49:26:0F:1D:97:CE:BD:F9:00:8D:F9:E1:40:56:F0:65:B1:A1`.)
 
 ## 4. Envio automático (uma vez)
 
