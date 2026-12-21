@@ -23,10 +23,9 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      # cada envio precisa de um versionCode maior que o anterior
-      MIZAN_VERSION_CODE: ${{ 100 + github.run_number }}
     steps:
+      - name: versionCode (cada envio precisa de um número maior que o anterior)
+        run: echo "MIZAN_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
