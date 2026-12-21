@@ -40,3 +40,22 @@ jobs:
           name: mizan-android-beta
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Signed Play bundle (.aab)
+        if: github.event_name != 'pull_request'
+        env:
+          KEY_B64: ${{ secrets.MIZAN_UPLOAD_KEYSTORE_B64 }}
+          MIZAN_UPLOAD_PASSWORD: ${{ secrets.MIZAN_UPLOAD_PASSWORD }}
+        run: |
+          if [ -z "$KEY_B64" ]; then echo "::notice::Sem chave de upload nos secrets; .aab nao gerado."; exit 0; fi
+          export MIZAN_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.p12"
+          echo "$KEY_B64" | base64 -d > "$MIZAN_UPLOAD_KEYSTORE"
+          gradle -p android bundleRelease --stacktrace
+          jarsigner -verify -strict android/app/build/outputs/bundle/release/app-release.aab | tail -1
+          keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab | grep -i "SHA256:"
+          rm -f "$MIZAN_UPLOAD_KEYSTORE"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: mizan-play-bundle
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: ignore

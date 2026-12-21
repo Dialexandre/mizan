@@ -2,6 +2,13 @@
 
 Nada foi enviado ao Google Play Console. Não houve criação de conta, pagamento, assinatura de contrato ou publicação. O APK disponível é beta/debug; um bundle release local também pode ser gerado para revisão técnica.
 
+## Situação em 20/12/2026
+
+- Chave de upload criada fora do repositório (`%USERPROFILE%\mizan-chave-upload`, alias `mizan-upload`, PKCS12, válida até 2054). SHA-256 do certificado: `0B:66:CF:30:75:96:25:37:96:E6:1D:7D:3E:09:83:D7:5D:68:29:76:9A:9D:2A:FB:AF:DD:FD:99:4D:1B:A5:FE`.
+- O CI gera o `.aab` assinado (artefato `mizan-play-bundle`) quando os secrets `MIZAN_UPLOAD_KEYSTORE_B64` e `MIZAN_UPLOAD_PASSWORD` existem no repositório. Sem eles, o passo é pulado.
+- Política de privacidade: `docs/privacidade.html`, publicada em https://dialexandre.github.io/mizan/privacidade.html, com link nas configurações do app.
+- Conta no Play Console: ainda não criada.
+
 ## Caminho recomendado
 
 1. Validar o APK em aparelhos Android: lojas, login manual, verificação de loja, consumo de dados, cancelamento, créditos e alertas com o app fechado.

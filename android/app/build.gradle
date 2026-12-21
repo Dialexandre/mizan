@@ -7,9 +7,19 @@ android {
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/mizanAssets')
     sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/mizanJava')
     buildFeatures { buildConfig true }
+    // Assinatura para a Google Play: a chave fica fora do repositório (secrets do GitHub / pasta local).
+    def uploadKey = System.getenv('MIZAN_UPLOAD_KEYSTORE')
+    signingConfigs {
+        if (uploadKey) {
+            upload {
+                storeFile file(uploadKey); storeType 'pkcs12'; keyAlias 'mizan-upload'
+                storePassword System.getenv('MIZAN_UPLOAD_PASSWORD'); keyPassword System.getenv('MIZAN_UPLOAD_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         debug { buildConfigField 'int', 'DAILY_SEARCH_LIMIT', '-1' }
-        release { minifyEnabled false; buildConfigField 'int', 'DAILY_SEARCH_LIMIT', '5' }
+        release { minifyEnabled false; buildConfigField 'int', 'DAILY_SEARCH_LIMIT', '5'; if (uploadKey) signingConfig signingConfigs.upload }
     }
 }
 tasks.register('prepareMizanAssets', Exec) {
