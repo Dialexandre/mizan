@@ -1,0 +1,79 @@
+name: Publicar na Google Play
+# Pipeline completo: testes -> .aab assinado -> envio para uma trilha da Play Store.
+# Disparo manual (Actions > Publicar na Google Play > Run workflow) ou tag "v*" (vai para teste interno).
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'Trilha da Play Store'
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+      status:
+        description: 'draft enquanto o app nunca foi publicado; completed depois'
+        type: choice
+        options: [draft, completed]
+        default: draft
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency: { group: play-publish, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # cada envio precisa de um versionCode maior que o anterior
+      MIZAN_VERSION_CODE: ${{ 100 + github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: npm ci
+      - run: node mobile/setup-test-deps.mjs
+      - run: npm run test:mobile
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;35.0.0
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.13' }
+      - name: Bundle assinado (.aab)
+        env:
+          KEY_B64: ${{ secrets.MIZAN_UPLOAD_KEYSTORE_B64 }}
+          MIZAN_UPLOAD_PASSWORD: ${{ secrets.MIZAN_UPLOAD_PASSWORD }}
+        run: |
+          if [ -z "$KEY_B64" ] || [ -z "$MIZAN_UPLOAD_PASSWORD" ]; then
+            echo "::error::Faltam os secrets MIZAN_UPLOAD_KEYSTORE_B64 e MIZAN_UPLOAD_PASSWORD (ver android/play/PUBLICAR.md)."; exit 1
+          fi
+          export MIZAN_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.p12"
+          echo "$KEY_B64" | base64 -d > "$MIZAN_UPLOAD_KEYSTORE"
+          gradle -p android bundleRelease --stacktrace
+          rm -f "$MIZAN_UPLOAD_KEYSTORE"
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify -strict "$AAB" | tail -1
+          keytool -printcert -jarfile "$AAB" | grep -i "SHA256:"
+          echo "versionCode: $MIZAN_VERSION_CODE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mizan-play-bundle-${{ env.MIZAN_VERSION_CODE }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+      - name: Conferir acesso à Play
+        id: play
+        env: { SA: '${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}' }
+        run: |
+          if [ -z "$SA" ]; then echo "::notice::Sem PLAY_SERVICE_ACCOUNT_JSON: o .aab ficou só como artefato (envio manual no Console)."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Enviar para a Play Store
+        if: steps.play.outputs.ok == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.mizan.app
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          track: ${{ inputs.track || 'internal' }}
+          status: ${{ inputs.status || 'draft' }}
+          whatsNewDirectory: android/play/whatsnew
