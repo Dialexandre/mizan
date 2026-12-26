@@ -33,12 +33,13 @@ public final class MainActivity extends ComponentActivity {
     private TextView address;
     private String sessionStore;
     private LocalState state;
+    private Assinatura assinatura;
     private JSONObject registry;
     private boolean foreground;
     private LocationLookup locationLookup;
 
     @Override public void onCreate(Bundle saved) {
-        super.onCreate(saved); locationLookup=new LocationLookup(this,http); state = LocalState.get(this); state.recover();
+        super.onCreate(saved); locationLookup=new LocationLookup(this,http); state = LocalState.get(this); state.recover(); assinatura = new Assinatura(this, state);
         try { registry = DirectStores.registry(this); } catch (Exception e) { showFatal("Mizan assets are missing. Rebuild the application."); return; }
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(Color.rgb(246,245,239)); setContentView(root);
         if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -152,6 +153,12 @@ public final class MainActivity extends ComponentActivity {
                     openStoreSession(chosen,q);respond(reply,id,"result",new JSONObject().put("ok",true));break;
                 }
                 case "wallet": respond(reply,id,"result",state.wallet()); break;
+                case "billingStatus": respond(reply,id,"result",assinatura.status()); break;
+                case "billingBuy": {
+                    if(!foreground)throw new IllegalStateException("billing_unavailable");
+                    assinatura.comprar((status,erro)->{try{respond(reply,id,erro==null?"result":"error",erro==null?status:new JSONObject().put("code",erro));}catch(JSONException ignored){}});break;
+                }
+                case "billingManage": if(!foreground)throw new IllegalStateException("billing_unavailable"); assinatura.gerenciar(); respond(reply,id,"result",new JSONObject().put("ok",true)); break;
                 case "settleSearch": state.settle(data.optString("ticket"),data.optBoolean("success")); respond(reply,id,"result",state.wallet()); break;
                 case "watches": respond(reply,id,"result",state.watches()); break;
                 case "addWatch": {
@@ -169,7 +176,7 @@ public final class MainActivity extends ComponentActivity {
                 case "clear":
                     // Clear only after the visible native confirmation, never by a store page.
                     new AlertDialog.Builder(this).setMessage(local("Apagar dados do Mizan?","Delete Mizan data?","")).setNegativeButton(local("Cancelar","Cancel",""), (d,w) -> respond(reply,id,"result",new JSONObject())).setPositiveButton(local("Apagar","Delete",""), (d,w) -> {
-                        for (SearchJob job : new ArrayList<>(searches)) job.cancel(); state.clear(); DirectStores.clearCache(); CookieManager.getInstance().removeAllCookies(null); WebStorage.getInstance().deleteAllData(); WorkManager.getInstance(this).cancelUniqueWork("mizan-price-checks"); app.reload(); respond(reply,id,"result",new JSONObject());
+                        for (SearchJob job : new ArrayList<>(searches)) job.cancel(); state.clear(); assinatura.atualizar(); DirectStores.clearCache(); CookieManager.getInstance().removeAllCookies(null); WebStorage.getInstance().deleteAllData(); WorkManager.getInstance(this).cancelUniqueWork("mizan-price-checks"); app.reload(); respond(reply,id,"result",new JSONObject());
                     }).show(); break;
                 default: throw new IllegalArgumentException("unsupported_command");
             }
@@ -255,8 +262,8 @@ public final class MainActivity extends ComponentActivity {
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);deliverIntent(intent);}
     @Override protected void onStart(){super.onStart();foreground=true;}
     @Override protected void onStop(){foreground=false;if(locationLookup!=null)locationLookup.cancel();for(SearchJob j:new ArrayList<>(searches))j.cancel();if(readers!=null){readers.cancelAll();readers.pause();}if(browser!=null)browser.onPause();super.onStop();}
-    @Override protected void onResume(){super.onResume();if(browser!=null)browser.onResume();if(readers!=null)readers.resume();}
+    @Override protected void onResume(){super.onResume();if(assinatura!=null)assinatura.atualizar();if(browser!=null)browser.onResume();if(readers!=null)readers.resume();}
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==12&&locationLookup!=null)locationLookup.permissionResult();}
-    @Override protected void onDestroy(){for(SearchJob j:new ArrayList<>(searches))j.cancel();http.shutdownNow();searchHttp.shutdownNow();if(readers!=null)readers.destroy();if(browser!=null)browser.destroy();if(app!=null)app.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){for(SearchJob j:new ArrayList<>(searches))j.cancel();http.shutdownNow();searchHttp.shutdownNow();if(readers!=null)readers.destroy();if(browser!=null)browser.destroy();if(app!=null)app.destroy();if(assinatura!=null)assinatura.encerrar();super.onDestroy();}
     private void handleBack(){if(sessionStore!=null){closeStoreSession(false);return;}if(app!=null){app.evaluateJavascript("Boolean(window.MizanBack&&window.MizanBack())",value->{if(!"true".equals(value))finish();});return;}finish();}
 }
