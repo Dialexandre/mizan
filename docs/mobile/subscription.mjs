@@ -29,12 +29,12 @@ export function subscriptionHtml(lang,{esc,email},status,wallet){
  const c=subscriptionCopy(lang),active=status?.active===true||wallet?.plan==='pro';
  const head=`<div class="pagehead"><div class="eyebrow">${c.eyebrow}</div><h1>${c.title}</h1><p>${c.lead}</p></div>`;
  let pro;
- if(active)pro=`<section class="card plan plan-pro"><h2>${c.active}</h2><p>${c.activeText}</p><button class="secondary" data-billing="manage">${c.manage}</button></section>`;
+ if(active)pro=`<section class="card plan"><h2>${c.active}</h2><p>${c.activeText}</p><button class="secondary" data-billing="manage">${c.manage}</button></section>`;
  else if(status?.available&&status.price){
   const trial=status.trial===true;
-  pro=`<section class="card plan plan-pro"><div class="eyebrow">${trial?c.trial:c.pro}</div><h2>${c.pro}</h2><p class="planprice"><b>${esc(status.price)}</b> <small>${c.perMonth}</small></p>${list(c.proItems,esc)}<button class="primary" data-billing="buy">${trial?c.buyTrial:c.buy}</button><p class="planfine">${esc(c.fine(status.price,trial))}</p></section>`;
- }else pro=`<section class="card plan plan-pro"><h2>${c.pro}</h2>${list(c.proItems,esc)}<p class="planfine">${c.unavailable}</p></section>`;
- const free=active?'':`<section class="card plan"><h2>${c.free}</h2>${list(c.freeItems(wallet),esc)}<a class="secondary" href="#/">${c.start}</a></section>`;
+  pro=`<section class="card plan"><div class="eyebrow">${trial?c.trial:c.pro}</div><h2>${c.pro}</h2><p class="price planprice"><b>${esc(status.price)}</b> <small>${c.perMonth}</small></p>${list(c.proItems,esc)}<button class="primary" data-billing="buy">${trial?c.buyTrial:c.buy}</button><p class="planfine">${esc(c.fine(status.price,trial))}</p></section>`;
+ }else pro=`<section class="card plan"><h2>${c.pro}</h2>${list(c.proItems,esc)}<p class="planfine">${c.unavailable}</p></section>`;
+ const free=active?'':`<section class="card"><h2>${c.free}</h2>${list(c.freeItems(wallet),esc)}<a class="secondary" href="#/">${c.start}</a></section>`;
  const help=`<section class="card"><h2>${c.questions}</h2>${email?`<a class="secondary" href="mailto:${esc(email)}">${esc(email)}</a>`:''}<a class="textbutton" href="#/privacy">${c.privacy}</a></section>`;
- return `${head}<div class="content">${pro}${free}${help}</div>`;
+ return `${head}<div class="content paidplans">${pro}${free}${help}</div>`;
 }
